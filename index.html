@@ -1,0 +1,2036 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="A股量化罗盘" />
+  <title>A股量化选股与主线研判 Pro</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'PingFang SC', 'Microsoft YaHei', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* iOS Safari 安全区域与触控优化 */
+    :root {
+      --sat: env(safe-area-inset-top, 0px);
+      --sab: env(safe-area-inset-bottom, 0px);
+    }
+    html, body {
+      overscroll-behavior-y: none;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    input, textarea, select {
+      user-select: text;
+    }
+    .safe-top {
+      padding-top: max(10px, var(--sat));
+    }
+    .safe-bottom {
+      padding-bottom: max(10px, var(--sab));
+    }
+    .main-scroll-area {
+      padding-bottom: calc(88px + var(--sab));
+    }
+    /* 隐藏横向滚动条 */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* 卡片点击微反馈 */
+    .tap-scale {
+      transition: transform 0.14s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.14s ease;
+    }
+    .tap-scale:active {
+      transform: scale(0.985);
+      opacity: 0.92;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-[#0B0F19] dark:text-slate-100 font-sans antialiased selection:bg-red-500/20">
+
+  <!-- ==================== 顶部固定状态栏与大盘基准面板 ==================== -->
+  <header class="sticky top-0 z-30 safe-top bg-white/90 dark:bg-[#0B0F19]/90 backdrop-blur-xl border-b border-slate-200/80 dark:border-slate-800/80">
+    <div class="max-w-lg mx-auto px-3.5 py-2.5">
+      <!-- 第一行：品牌标识 + 数据源状态 + 操作按钮 -->
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="w-8 h-8 shrink-0 rounded-xl bg-gradient-to-br from-red-500 via-rose-600 to-amber-500 flex items-center justify-center shadow-sm shadow-red-500/25">
+            <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 8-8m0 0h-6m6 0v6" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <h1 class="text-[15px] font-bold tracking-tight leading-none shrink-0">A股量化罗盘</h1>
+              <span id="dataSourceBadge" class="text-[10px] px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-500 font-semibold truncate">离线演示数据（兜底模式）</span>
+            </div>
+            <p class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono truncate" id="marketClock">交易日 · 正在检测远程数据...</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1 shrink-0">
+          <!-- 刷新远程 market_data.json 按钮 -->
+          <button onclick="loadRealMarketData(true)" aria-label="刷新远程行情" class="tap-scale flex items-center gap-1 px-2 py-1.5 rounded-xl bg-red-500/15 text-red-500 border border-red-500/30 text-[11px] font-bold">
+            <svg id="refreshIcon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span>刷新</span>
+          </button>
+
+          <!-- 本地导入 JSON 文件按钮 -->
+          <button onclick="triggerLocalJsonUpload()" aria-label="导入JSON文件" class="tap-scale flex items-center gap-1 px-2 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 border border-slate-200/70 dark:border-slate-700/70 text-[11px] font-semibold">
+            <span>导入JSON</span>
+          </button>
+          <input id="localJsonFileInput" type="file" accept=".json,application/json" class="hidden" onchange="handleLocalJsonFile(event)" />
+
+          <!-- 主题切换按钮 -->
+          <button onclick="toggleTheme()" aria-label="切换深浅主题" class="tap-scale p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700/70">
+            <svg id="sunIcon" class="w-4 h-4 hidden dark:block text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+            </svg>
+            <svg id="moonIcon" class="w-4 h-4 block dark:hidden text-slate-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>
+            </svg>
+          </button>
+
+          <!-- 数据中心入口 -->
+          <button onclick="openDataModal()" aria-label="数据中心" class="tap-scale p-1.5 rounded-xl bg-slate-900 text-white dark:bg-slate-800 dark:text-slate-100 border border-slate-700/80 shadow-sm">
+            <svg class="w-4 h-4 text-red-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- 第二行：大盘指数行情条（点击上证指数可动态修改大盘基准涨幅，实时联动热点板块打分） -->
+      <div class="mt-2 grid grid-cols-3 gap-1.5 bg-slate-100/90 dark:bg-[#131A2A] p-1.5 rounded-xl border border-slate-200/70 dark:border-slate-800">
+        <button onclick="openIndexAdjustModal()" class="tap-scale flex flex-col items-start px-2 py-1 rounded-lg bg-white dark:bg-slate-800/70 border border-slate-200/60 dark:border-slate-700/60 text-left relative">
+          <div class="flex items-center justify-between w-full">
+            <span class="text-[10px] text-slate-500 dark:text-slate-400 font-medium">上证指数(点击调)</span>
+            <span class="text-[9px] text-amber-500">✎</span>
+          </div>
+          <div class="flex items-baseline gap-1 mt-0.5">
+            <span id="shIndexVal" class="text-xs font-bold font-mono">3386.42</span>
+            <span id="shIndexPct" class="text-[11px] font-bold font-mono text-red-500">+0.68%</span>
+          </div>
+        </button>
+
+        <div class="flex flex-col items-start px-2 py-1 rounded-lg bg-white/60 dark:bg-slate-800/40">
+          <span class="text-[10px] text-slate-500 dark:text-slate-400 font-medium">创业板指</span>
+          <div class="flex items-baseline gap-1 mt-0.5">
+            <span id="cybIndexVal" class="text-xs font-bold font-mono">2248.15</span>
+            <span id="cybIndexPct" class="text-[11px] font-bold font-mono text-red-500">+1.42%</span>
+          </div>
+        </div>
+
+        <div class="flex flex-col items-start px-2 py-1 rounded-lg bg-white/60 dark:bg-slate-800/40">
+          <span class="text-[10px] text-slate-500 dark:text-slate-400 font-medium">量化入选池</span>
+          <div class="flex items-baseline gap-1 mt-0.5">
+            <span id="poolSummaryCount" class="text-xs font-bold font-mono text-amber-500">0只</span>
+            <span id="resonanceSummaryCount" class="text-[10px] text-slate-500 dark:text-slate-400">共振0</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== 主内容工作区（4大模块切换） ==================== -->
+  <main class="max-w-lg mx-auto px-3.5 pt-3 main-scroll-area space-y-3">
+
+    <!-- ==================== 模块 A：选股 1（单日精选） ==================== -->
+    <section id="tab-screen1" class="space-y-3">
+      <!-- 策略规则摘要卡片 -->
+      <div class="rounded-2xl bg-white dark:bg-[#131A2A] border border-slate-200/80 dark:border-slate-800 p-3.5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-5 rounded-full bg-red-500"></span>
+            <h2 class="text-sm font-bold">选股 1 · 单日动能精选模型</h2>
+          </div>
+          <span id="screen1CountBadge" class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-red-500/15 text-red-500">入选 0 只</span>
+        </div>
+
+        <div class="mt-2.5 flex flex-wrap gap-1.5">
+          <span class="text-[11px] px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 font-medium">① 涨幅 3%~5%</span>
+          <span class="text-[11px] px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 font-medium">② 近20日有涨停</span>
+          <span class="text-[11px] px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 font-medium">③ 量比 &gt; 1</span>
+          <span class="text-[11px] px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 font-medium">④ 换手 5%~10%</span>
+          <span class="text-[11px] px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 font-medium">⑤ 市值 50~300亿</span>
+          <span class="text-[11px] px-2 py-0.5 rounded-lg bg-red-500/10 text-red-500 font-medium">⑥ 剔除立案调查</span>
+        </div>
+
+        <!-- 视图切换条 -->
+        <div class="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+          <div class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-900 p-0.5">
+            <button id="btn-s1-passed" onclick="setScreen1Mode('passed')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-red-500 shadow-xs transition">仅看达标入选</button>
+            <button id="btn-s1-all" onclick="setScreen1Mode('all')" class="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-500 dark:text-slate-400 transition">全部股票诊断</button>
+          </div>
+          <span class="text-[11px] text-slate-400">点击卡片看逐项核验</span>
+        </div>
+      </div>
+
+      <!-- 选股1股票列表容器 -->
+      <div id="screen1List" class="space-y-2.5"></div>
+    </section>
+
+    <!-- ==================== 模块 B：选股 2（两日K线合并模型） ==================== -->
+    <section id="tab-screen2" class="hidden space-y-3">
+      <div class="rounded-2xl bg-white dark:bg-[#131A2A] border border-slate-200/80 dark:border-slate-800 p-3.5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-5 rounded-full bg-amber-500"></span>
+            <h2 class="text-sm font-bold">选股 2 · 两日K线合并模型 (D1~D2)</h2>
+          </div>
+          <span id="screen2CountBadge" class="text-xs font-mono font-bold px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-500">入选 0 只</span>
+        </div>
+
+        <p class="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+          先合并 <span class="font-mono text-slate-700 dark:text-slate-200">D1(昨日)~D2(当日)</span> 字段：<span class="font-mono">O=D1开, C=D2收, H=max(H), L=min(L), 换手=两日相加, 涨跌幅=max(C1,C2)/前开-1</span>。
+        </p>
+
+        <div class="mt-2.5 flex flex-wrap gap-1.5">
+          <span class="text-[11px] px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 font-medium">① 合并涨幅 3%~5%</span>
+          <span class="text-[11px] px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 font-medium">② 近20日有涨停</span>
+          <span class="text-[11px] px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 font-medium">③ 量比 &gt; 1.6</span>
+          <span class="text-[11px] px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 font-medium">④ 合并换手 10%~20%</span>
+          <span class="text-[11px] px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800/90 text-slate-600 dark:text-slate-300 font-medium">⑤ 市值 50~300亿</span>
+          <span class="text-[11px] px-2 py-0.5 rounded-lg bg-red-500/10 text-red-500 font-medium">⑥ 剔除立案调查</span>
+        </div>
+
+        <div class="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+          <div class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-900 p-0.5">
+            <button id="btn-s2-passed" onclick="setScreen2Mode('passed')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-amber-500 shadow-xs transition">仅看合并入选</button>
+            <button id="btn-s2-all" onclick="setScreen2Mode('all')" class="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-500 dark:text-slate-400 transition">全部合并对比</button>
+          </div>
+          <span class="text-[11px] text-slate-400">含合并阴阳/影线计算</span>
+        </div>
+      </div>
+
+      <!-- 选股2股票列表容器 -->
+      <div id="screen2List" class="space-y-2.5"></div>
+    </section>
+
+    <!-- ==================== 模块 C：热点板块筛选与交叉选股 ==================== -->
+    <section id="tab-hot" class="hidden space-y-3">
+      <!-- 热点板块内选股池联动卡片 -->
+      <div class="rounded-2xl bg-gradient-to-br from-red-500/10 via-amber-500/5 to-transparent dark:from-red-500/15 dark:via-slate-900 dark:to-[#131A2A] border border-red-500/30 p-3.5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-sm font-bold flex items-center gap-1.5">
+              <span>🔥 热点板块内 · 选股1/选股2 精选池</span>
+            </h2>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">自动从选股1、选股2结果中筛选出属于热点板块的个股</p>
+          </div>
+          <div class="inline-flex rounded-xl bg-white/80 dark:bg-slate-900 p-0.5 border border-slate-200/70 dark:border-slate-700">
+            <button id="btn-hot-core" onclick="setHotTierFilter('core')" class="px-2 py-1 rounded-lg text-[11px] font-bold bg-red-500 text-white">核心(&ge;5分)</button>
+            <button id="btn-hot-all" onclick="setHotTierFilter('all')" class="px-2 py-1 rounded-lg text-[11px] font-medium text-slate-500 dark:text-slate-400">含支线(&ge;3分)</button>
+          </div>
+        </div>
+
+        <div id="hotLinkedStocksList" class="mt-3 space-y-2"></div>
+      </div>
+
+      <!-- 板块6维打分规则说明条 -->
+      <div class="rounded-2xl bg-white dark:bg-[#131A2A] border border-slate-200/80 dark:border-slate-800 p-3 flex items-center justify-between text-[11px]">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="px-2 py-0.5 rounded-md bg-red-500/15 text-red-500 font-bold">&ge;5分 核心热点</span>
+          <span class="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-500 font-bold">3-4分 支线轮动</span>
+          <span class="px-2 py-0.5 rounded-md bg-slate-200/70 dark:bg-slate-800 text-slate-500 font-medium">&le;2分 非热点</span>
+        </div>
+        <span class="text-slate-400 shrink-0">点击第6项可编辑催化</span>
+      </div>
+
+      <!-- 全市场热点板块评分列表 -->
+      <div id="hotSectorsList" class="space-y-2.5"></div>
+    </section>
+
+    <!-- ==================== 模块 D：全市场板块主线判定与交叉选股 ==================== -->
+    <section id="tab-mainline" class="hidden space-y-3">
+      <!-- 真主线板块内的选股结果 -->
+      <div class="rounded-2xl bg-gradient-to-br from-amber-500/15 via-red-500/5 to-transparent dark:from-amber-500/20 dark:via-slate-900 dark:to-[#131A2A] border border-amber-500/40 p-3.5 shadow-sm">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold flex items-center gap-1.5">
+              <span>👑 真主线板块(4~5项) · 叠加选股池</span>
+            </h2>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">只做打钩 4～5 项真主线内的选股1/选股2标的</p>
+          </div>
+          <button onclick="copyMainlineStockCodes()" class="tap-scale shrink-0 px-2.5 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs shadow-xs">
+            复制代码
+          </button>
+        </div>
+
+        <div id="mainlineLinkedStocksList" class="mt-3 space-y-2"></div>
+      </div>
+
+      <!-- 主线判定三档纪律提示 -->
+      <div class="rounded-2xl bg-white dark:bg-[#131A2A] border border-slate-200/80 dark:border-slate-800 p-3 grid grid-cols-3 gap-1.5 text-center text-[11px]">
+        <div class="p-1.5 rounded-xl bg-red-500/10 border border-red-500/20">
+          <div class="font-bold text-red-500">打钩 4～5 项</div>
+          <div class="text-[10px] text-slate-600 dark:text-slate-300 mt-0.5">真主线 · 重点参与</div>
+        </div>
+        <div class="p-1.5 rounded-xl bg-amber-500/10 border border-amber-500/20">
+          <div class="font-bold text-amber-500">打钩 2～3 项</div>
+          <div class="text-[10px] text-slate-600 dark:text-slate-300 mt-0.5">次主线/过渡 · 谨慎</div>
+        </div>
+        <div class="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/80">
+          <div class="font-bold text-slate-500">打钩 0～1 项</div>
+          <div class="text-[10px] text-slate-500 mt-0.5">非主线 · 不参与</div>
+        </div>
+      </div>
+
+      <!-- 全市场板块5项清单交互打钩卡片 -->
+      <div id="mainlineSectorsList" class="space-y-3"></div>
+    </section>
+
+  </main>
+
+  <!-- ==================== 底部 iPhone 原生感 TabBar 导航 ==================== -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 safe-bottom bg-white/95 dark:bg-[#0B0F19]/95 backdrop-blur-xl border-t border-slate-200/80 dark:border-slate-800/80">
+    <div class="max-w-lg mx-auto grid grid-cols-4 px-2 pt-1.5 pb-1">
+      <button onclick="switchTab('screen1')" id="nav-screen1" class="tap-scale flex flex-col items-center justify-center py-1 rounded-xl text-red-500 relative">
+        <span id="badge-tab1" class="absolute top-0.5 right-4 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[10px] font-mono font-bold flex items-center justify-center">0</span>
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+        </svg>
+        <span class="text-[11px] font-bold mt-0.5">选股 1</span>
+      </button>
+
+      <button onclick="switchTab('screen2')" id="nav-screen2" class="tap-scale flex flex-col items-center justify-center py-1 rounded-xl text-slate-400 dark:text-slate-500 relative">
+        <span id="badge-tab2" class="absolute top-0.5 right-4 min-w-[16px] h-4 px-1 rounded-full bg-amber-500 text-slate-950 text-[10px] font-mono font-bold flex items-center justify-center">0</span>
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+        </svg>
+        <span class="text-[11px] font-semibold mt-0.5">选股 2</span>
+      </button>
+
+      <button onclick="switchTab('hot')" id="nav-hot" class="tap-scale flex flex-col items-center justify-center py-1 rounded-xl text-slate-400 dark:text-slate-500 relative">
+        <span id="badge-tab3" class="absolute top-0.5 right-4 min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-mono font-bold flex items-center justify-center">0</span>
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9.879 16.121A3 3 0 1012.015 11L11 14H9c0 .768.293 1.536.879 2.121z" />
+        </svg>
+        <span class="text-[11px] font-semibold mt-0.5">热点板块</span>
+      </button>
+
+      <button onclick="switchTab('mainline')" id="nav-mainline" class="tap-scale flex flex-col items-center justify-center py-1 rounded-xl text-slate-400 dark:text-slate-500 relative">
+        <span id="badge-tab4" class="absolute top-0.5 right-4 min-w-[16px] h-4 px-1 rounded-full bg-emerald-500 text-slate-950 text-[10px] font-mono font-bold flex items-center justify-center">0</span>
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z" />
+        </svg>
+        <span class="text-[11px] font-semibold mt-0.5">主线判定</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ==================== 弹窗 1：个股全字段量化明细抽屉 ==================== -->
+  <div id="stockDetailModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-2">
+    <div class="w-full max-w-lg rounded-3xl bg-white dark:bg-[#131A2A] border border-slate-200 dark:border-slate-800 p-4 shadow-2xl max-h-[86vh] overflow-y-auto">
+      <div id="stockDetailContent"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗 2：大盘基准涨跌幅动态调节 ==================== -->
+  <div id="indexAdjustModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+    <div class="w-full max-w-sm rounded-3xl bg-white dark:bg-[#131A2A] border border-slate-200 dark:border-slate-800 p-4 shadow-2xl space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-bold">调整上证大盘当日涨跌幅 (%)</h3>
+        <button onclick="closeModal('indexAdjustModal')" class="text-slate-400 p-1 text-sm">✕</button>
+      </div>
+      <p class="text-xs text-slate-500 dark:text-slate-400">热点板块条件1将自动依据「板块平均涨幅 - 大盘涨跌幅 &ge; 2.0%」实时重算全市场板块得分。</p>
+      <div class="flex items-center gap-2">
+        <input id="indexPctInput" type="number" step="0.01" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 font-mono text-sm font-bold focus:outline-none focus:border-red-500" />
+        <button onclick="applyIndexPct()" class="shrink-0 px-4 py-2.5 rounded-xl bg-red-500 text-white font-bold text-xs">确认重算</button>
+      </div>
+      <div class="grid grid-cols-4 gap-1.5 pt-1">
+        <button onclick="quickSetIndex(-1.20)" class="py-1.5 rounded-lg bg-emerald-500/15 text-emerald-500 font-mono text-xs font-bold">-1.20%</button>
+        <button onclick="quickSetIndex(0.00)" class="py-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 font-mono text-xs font-bold">0.00%</button>
+        <button onclick="quickSetIndex(0.68)" class="py-1.5 rounded-lg bg-red-500/15 text-red-500 font-mono text-xs font-bold">+0.68%</button>
+        <button onclick="quickSetIndex(1.85)" class="py-1.5 rounded-lg bg-red-500/15 text-red-500 font-mono text-xs font-bold">+1.85%</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗 3：热点板块催化逻辑编辑 ==================== -->
+  <div id="catalystModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+    <div class="w-full max-w-sm rounded-3xl bg-white dark:bg-[#131A2A] border border-slate-200 dark:border-slate-800 p-4 shadow-2xl space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 id="catalystModalTitle" class="text-sm font-bold">编辑板块催化逻辑</h3>
+        <button onclick="closeModal('catalystModal')" class="text-slate-400 p-1 text-sm">✕</button>
+      </div>
+      <label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
+        <input id="catalystHasCheckbox" type="checkbox" class="w-4 h-4 rounded accent-red-500" />
+        <span>具备明确的政策、订单或业绩催化 (+1分)</span>
+      </label>
+      <textarea id="catalystNoteInput" rows="3" placeholder="输入催化摘要（如：工信部发布行业行动方案、头部企业签百亿订单）" class="w-full p-2.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs focus:outline-none focus:border-red-500"></textarea>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeModal('catalystModal')" class="px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-xs font-semibold">取消</button>
+        <button onclick="saveCatalystEdit()" class="px-4 py-2 rounded-xl bg-red-500 text-white text-xs font-bold">保存并重算</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗 4：行情数据录入与导入导出中心 ==================== -->
+  <div id="dataCenterModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-2">
+    <div class="w-full max-w-lg rounded-3xl bg-white dark:bg-[#131A2A] border border-slate-200 dark:border-slate-800 p-4 shadow-2xl max-h-[88vh] overflow-y-auto space-y-3.5">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-bold">A股行情数据中心 &amp; 自动化JSON同步</h3>
+          <p class="text-[11px] text-slate-400">支持拉取远程 market_data.json、导入本地文件或手工录入自选测算</p>
+        </div>
+        <button onclick="closeModal('dataCenterModal')" class="text-slate-400 p-1.5 text-sm">✕</button>
+      </div>
+
+      <!-- 快捷操作区 -->
+      <div class="grid grid-cols-2 gap-2">
+        <button onclick="loadRealMarketData(true); closeModal('dataCenterModal');" class="tap-scale p-2.5 rounded-xl bg-red-500/15 border border-red-500/30 text-left">
+          <div class="text-xs font-bold text-red-500">⚡ 拉取远程 market_data.json</div>
+          <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">读取同目录最新自动化行情</div>
+        </button>
+        <button onclick="triggerLocalJsonUpload(); closeModal('dataCenterModal');" class="tap-scale p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-left">
+          <div class="text-xs font-bold text-amber-500">📂 选择本地 JSON 文件</div>
+          <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">直接导入手机本地行情数据</div>
+        </button>
+      </div>
+      <button onclick="resetToDefaultDataset()" class="w-full tap-scale p-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-center">
+        🔄 恢复内置离线演示数据（兜底模式）
+      </button>
+
+      <!-- 快速添加单只股票表单 -->
+      <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/70 border border-slate-200/70 dark:border-slate-800 space-y-2">
+        <div class="text-xs font-bold text-red-500">+ 快速录入测试个股（实时参与选股1/选股2/板块联动）</div>
+        <div class="grid grid-cols-3 gap-2 text-xs">
+          <input id="addCode" placeholder="代码 如 300750" class="px-2.5 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono" />
+          <input id="addName" placeholder="名称 如 宁德先锋" class="px-2.5 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+          <select id="addSector" class="px-2 py-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+            <option value="低空经济">低空经济</option>
+            <option value="算力CPO">算力CPO</option>
+            <option value="人形机器人">人形机器人</option>
+            <option value="固态电池">固态电池</option>
+            <option value="半导体设备">半导体设备</option>
+            <option value="商业航天">商业航天</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-4 gap-1.5 text-[11px]">
+          <div>
+            <label class="text-slate-400 block mb-0.5">当日涨幅%</label>
+            <input id="addPct" type="number" step="0.1" value="4.15" class="w-full px-2 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono" />
+          </div>
+          <div>
+            <label class="text-slate-400 block mb-0.5">量比</label>
+            <input id="addVolRatio" type="number" step="0.1" value="1.85" class="w-full px-2 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono" />
+          </div>
+          <div>
+            <label class="text-slate-400 block mb-0.5">今日换手%</label>
+            <input id="addTurnover" type="number" step="0.1" value="7.6" class="w-full px-2 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono" />
+          </div>
+          <div>
+            <label class="text-slate-400 block mb-0.5">市值(亿)</label>
+            <input id="addMcap" type="number" step="1" value="138" class="w-full px-2 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono" />
+          </div>
+        </div>
+        <div class="grid grid-cols-4 gap-1.5 text-[11px] items-end">
+          <div>
+            <label class="text-slate-400 block mb-0.5">昨日(D1)涨%</label>
+            <input id="addD1Pct" type="number" step="0.1" value="0.45" class="w-full px-2 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono" />
+          </div>
+          <div>
+            <label class="text-slate-400 block mb-0.5">昨日换手%</label>
+            <input id="addD1Turnover" type="number" step="0.1" value="6.2" class="w-full px-2 py-1.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono" />
+          </div>
+          <label class="flex items-center gap-1 pb-1.5 cursor-pointer">
+            <input id="addHasLimitUp" type="checkbox" checked class="accent-red-500" />
+            <span>20日有涨停</span>
+          </label>
+          <label class="flex items-center gap-1 pb-1.5 cursor-pointer text-red-500">
+            <input id="addInvestigation" type="checkbox" class="accent-red-500" />
+            <span>立案调查</span>
+          </label>
+        </div>
+        <button onclick="addCustomStock()" class="w-full py-2 rounded-xl bg-red-500 text-white text-xs font-bold shadow-xs">添加到当前股票池并筛选</button>
+      </div>
+
+      <!-- JSON 批量粘贴/导出 -->
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between text-xs">
+          <span class="font-bold">标准 market_data.json 导入 / 导出</span>
+          <button onclick="exportCurrentJson()" class="text-amber-500 font-semibold">导出当前JSON</button>
+        </div>
+        <textarea id="importTextarea" rows="3" placeholder='粘贴 market_data.json 对象或股票数组，或简写CSV：代码,名称,板块,涨幅%,量比,换手%,市值亿,20日涨停(1/0),立案(1/0)' class="w-full p-2.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-[11px] focus:outline-none focus:border-red-500"></textarea>
+        <button onclick="importCustomData()" class="w-full py-2 rounded-xl bg-slate-800 dark:bg-slate-700 text-white text-xs font-bold">解析并导入覆盖数据</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 轻量消息提示条 (替代 alert) ==================== -->
+  <div id="toastBox" class="fixed top-24 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200">
+    <div id="toastText" class="px-4 py-2 rounded-full bg-slate-900/95 dark:bg-white/95 text-white dark:text-slate-900 text-xs font-semibold shadow-lg backdrop-blur-md whitespace-nowrap"></div>
+  </div>
+
+  <!-- ==================== 核心量化引擎与交互逻辑 ==================== -->
+  <script>
+    /**
+     * 一、标准数据结构与内置离线兜底数据集
+     * 严格对齐 market_data.json 格式规范：
+     * { updateTime, indexChange, stocks: [...], sectors: [...] }
+     */
+    const DEFAULT_MARKET_DATA = {
+      updateTime: '离线内置 · 仿真基准',
+      indexChange: 0.68,
+      shIndex: 3386.42,
+      cybIndex: 2248.15,
+      cybChange: 1.42,
+      sectors: [
+        {
+          id: 'sec_low_alt',
+          name: '低空经济',
+          avgChange: 3.85,          // 跑赢大盘 3.85 - 0.68 = 3.17% (>=2%) -> 条件1达标
+          upRatio: 78.5,            // >=60% (热点条件2) 且 >70% (主线条件1)
+          limitUpCount: 7,          // >=2 (热点条件3) 且 >=5 (主线条件2)
+          maxBoard: 4,              // 4连板高标带队 -> 连板梯队完整
+          mainInflow: 38.6,         // 主力净流入 +38.6亿 -> 热点条件4达标
+          volExpandRatio: 76.4,     // 较5日均放量 +76.4% (>=50%) -> 热点条件5达标
+          catalyst: '六部门联合印发《通用航空装备创新应用实施方案》，多地低空基建招标落地',
+          mainlineChecks: {
+            earlySupport: true,
+            limitUpLadder: true,
+            coreLeader: true,
+            top20Turnover: true,
+            notClimax: true
+          },
+          manualChecks: null
+        },
+        {
+          id: 'sec_cpo',
+          name: '算力CPO',
+          avgChange: 3.42,
+          upRatio: 74.2,
+          limitUpCount: 5,
+          maxBoard: 3,
+          mainInflow: 52.4,
+          volExpandRatio: 68.0,
+          catalyst: '北美云厂商上调1.6T光模块资本开支指引，Q4业绩预告集体预增',
+          mainlineChecks: {
+            earlySupport: true,
+            limitUpLadder: true,
+            coreLeader: true,
+            top20Turnover: true,
+            notClimax: true
+          },
+          manualChecks: null
+        },
+        {
+          id: 'sec_robot',
+          name: '人形机器人',
+          avgChange: 2.96,
+          upRatio: 66.0,
+          limitUpCount: 4,
+          maxBoard: 2,
+          mainInflow: 19.8,
+          volExpandRatio: 58.2,
+          catalyst: '头部人形机器人量产供应链定点名单公布，丝杠与灵巧手订单放量',
+          mainlineChecks: {
+            earlySupport: false,
+            limitUpLadder: false,
+            coreLeader: true,
+            top20Turnover: true,
+            notClimax: true
+          },
+          manualChecks: null
+        },
+        {
+          id: 'sec_solid_bat',
+          name: '固态电池',
+          avgChange: 2.75,
+          upRatio: 63.4,
+          limitUpCount: 3,
+          maxBoard: 2,
+          mainInflow: 14.2,
+          volExpandRatio: 42.0,
+          catalyst: '全固态硫化物电解质中试线贯通，多家车企披露装车时间表',
+          mainlineChecks: {
+            earlySupport: false,
+            limitUpLadder: false,
+            coreLeader: true,
+            top20Turnover: false,
+            notClimax: true
+          },
+          manualChecks: null
+        },
+        {
+          id: 'sec_semi',
+          name: '半导体设备',
+          avgChange: 2.15,
+          upRatio: 61.5,
+          limitUpCount: 2,
+          maxBoard: 2,
+          mainInflow: 8.5,
+          volExpandRatio: 35.0,
+          catalyst: '晶圆厂国产化率指标提升，刻蚀与薄膜沉积设备招标加速',
+          mainlineChecks: {
+            earlySupport: false,
+            limitUpLadder: false,
+            coreLeader: true,
+            top20Turnover: false,
+            notClimax: true
+          },
+          manualChecks: null
+        },
+        {
+          id: 'sec_aerospace',
+          name: '商业航天',
+          avgChange: 4.95,
+          upRatio: 84.0,
+          limitUpCount: 23,
+          maxBoard: 6,
+          mainInflow: 21.0,
+          volExpandRatio: 112.0,
+          catalyst: '',
+          mainlineChecks: {
+            earlySupport: true,
+            limitUpLadder: true,
+            coreLeader: false,
+            top20Turnover: false,
+            notClimax: false
+          },
+          manualChecks: null
+        },
+        {
+          id: 'sec_pharma',
+          name: '医药生物',
+          avgChange: -0.35,
+          upRatio: 34.0,
+          limitUpCount: 1,
+          maxBoard: 1,
+          mainInflow: -16.4,
+          volExpandRatio: -12.0,
+          catalyst: '',
+          mainlineChecks: {
+            earlySupport: false,
+            limitUpLadder: false,
+            coreLeader: false,
+            top20Turnover: false,
+            notClimax: true
+          },
+          manualChecks: null
+        }
+      ],
+      stocks: [
+        // 1. 双策略共振 + 真主线(低空经济) + 核心热点
+        {
+          code: '002085', name: '万丰奥威', sector: '低空经济',
+          floatCap: 248.6, volumeRatio: 1.88,
+          hasLimitUp20d: true, limitUpCount20d: 2, lastLimitUpDate: '6日前',
+          underInvestigation: false,
+          prevClose: 14.20, prevOpen: 14.20,
+          d1: { date: '昨日(D1)', o: 14.25, h: 14.48, l: 14.08, c: 14.16, v: 68.2, a: 9.72, turnover: 4.85 },
+          d2: { date: '今日(D2)', o: 14.20, h: 14.92, l: 14.18, c: 14.78, v: 106.4, a: 15.56, turnover: 7.45 }
+        },
+        // 2. 双策略共振 + 真主线(算力CPO) + 核心热点
+        {
+          code: '300570', name: '太辰光', sector: '算力CPO',
+          floatCap: 164.2, volumeRatio: 2.15,
+          hasLimitUp20d: true, limitUpCount20d: 3, lastLimitUpDate: '4日前',
+          underInvestigation: false,
+          prevClose: 48.00, prevOpen: 48.00,
+          d1: { date: '昨日(D1)', o: 48.10, h: 48.95, l: 47.60, c: 48.20, v: 14.5, a: 6.98, turnover: 6.10 },
+          d2: { date: '今日(D2)', o: 48.35, h: 50.80, l: 48.15, c: 50.32, v: 21.3, a: 10.62, turnover: 8.90 }
+        },
+        // 3. 双策略共振 + 真主线(低空经济) + 核心热点
+        {
+          code: '001696', name: '宗申动力', sector: '低空经济',
+          floatCap: 192.4, volumeRatio: 1.74,
+          hasLimitUp20d: true, limitUpCount20d: 2, lastLimitUpDate: '8日前',
+          underInvestigation: false,
+          prevClose: 16.50, prevOpen: 16.50,
+          d1: { date: '昨日(D1)', o: 16.45, h: 16.82, l: 16.22, c: 16.55, v: 74.0, a: 12.24, turnover: 6.45 },
+          d2: { date: '今日(D2)', o: 16.60, h: 17.35, l: 16.52, c: 17.17, v: 93.8, a: 15.95, turnover: 8.12 }
+        },
+        // 4. 双策略共振 + 人形机器人
+        {
+          code: '002896', name: '中大力德', sector: '人形机器人',
+          floatCap: 86.5, volumeRatio: 1.92,
+          hasLimitUp20d: true, limitUpCount20d: 1, lastLimitUpDate: '11日前',
+          underInvestigation: false,
+          prevClose: 36.20, prevOpen: 36.20,
+          d1: { date: '昨日(D1)', o: 36.10, h: 36.90, l: 35.80, c: 36.40, v: 9.8, a: 3.56, turnover: 6.50 },
+          d2: { date: '今日(D2)', o: 36.45, h: 38.20, l: 36.30, c: 37.83, v: 13.8, a: 5.18, turnover: 9.15 }
+        },
+        // 5. 仅满足选股1 + 真主线(算力CPO)
+        {
+          code: '300620', name: '光库科技', sector: '算力CPO',
+          floatCap: 118.4, volumeRatio: 1.35,
+          hasLimitUp20d: true, limitUpCount20d: 1, lastLimitUpDate: '9日前',
+          underInvestigation: false,
+          prevClose: 45.00, prevOpen: 45.00,
+          d1: { date: '昨日(D1)', o: 45.10, h: 45.60, l: 44.50, c: 44.90, v: 8.6, a: 3.88, turnover: 3.60 },
+          d2: { date: '今日(D2)', o: 45.05, h: 46.85, l: 44.95, c: 46.45, v: 13.9, a: 6.42, turnover: 5.80 }
+        },
+        // 6. 仅满足选股2（两日合并涨幅落入3~5%）+ 真主线(低空经济)
+        {
+          code: '002383', name: '合众思壮', sector: '低空经济',
+          floatCap: 79.8, volumeRatio: 2.05,
+          hasLimitUp20d: true, limitUpCount20d: 2, lastLimitUpDate: '5日前',
+          underInvestigation: false,
+          prevClose: 9.20, prevOpen: 9.20,
+          d1: { date: '昨日(D1)', o: 9.22, h: 9.48, l: 9.15, c: 9.39, v: 42.0, a: 3.92, turnover: 6.40 },
+          d2: { date: '今日(D2)', o: 9.40, h: 9.72, l: 9.35, c: 9.60, v: 56.5, a: 5.40, turnover: 8.60 }
+        },
+        // 7. 仅满足选股2 + 固态电池
+        {
+          code: '300450', name: '先导智能', sector: '固态电池',
+          floatCap: 268.0, volumeRatio: 1.82,
+          hasLimitUp20d: true, limitUpCount20d: 1, lastLimitUpDate: '14日前',
+          underInvestigation: false,
+          prevClose: 21.00, prevOpen: 21.00,
+          d1: { date: '昨日(D1)', o: 21.05, h: 21.20, l: 20.65, c: 20.83, v: 52.0, a: 10.85, turnover: 5.80 },
+          d2: { date: '今日(D2)', o: 20.90, h: 21.95, l: 20.85, c: 21.80, v: 78.4, a: 16.92, turnover: 4.60 }
+        },
+        // 8. 仅满足选股1 + 半导体设备
+        {
+          code: '688072', name: '拓荆科技', sector: '半导体设备',
+          floatCap: 285.0, volumeRatio: 1.42,
+          hasLimitUp20d: true, limitUpCount20d: 1, lastLimitUpDate: '16日前',
+          underInvestigation: false,
+          prevClose: 152.00, prevOpen: 152.00,
+          d1: { date: '昨日(D1)', o: 152.50, h: 153.80, l: 150.20, c: 151.40, v: 3.2, a: 4.86, turnover: 2.80 },
+          d2: { date: '今日(D2)', o: 151.80, h: 158.10, l: 151.20, c: 156.88, v: 7.1, a: 11.05, turnover: 6.15 }
+        },
+        // 9. 立案调查一票否决对照案例
+        {
+          code: '002655', name: '共达电声', sector: '低空经济',
+          floatCap: 68.5, volumeRatio: 1.95,
+          hasLimitUp20d: true, limitUpCount20d: 2, lastLimitUpDate: '3日前',
+          underInvestigation: true,
+          investigationReason: '收到证监会《立案告知书》，涉嫌信披违规',
+          prevClose: 12.00, prevOpen: 12.00,
+          d1: { date: '昨日(D1)', o: 12.02, h: 12.25, l: 11.88, c: 12.05, v: 26.0, a: 3.12, turnover: 6.80 },
+          d2: { date: '今日(D2)', o: 12.10, h: 12.68, l: 12.05, c: 12.55, v: 32.2, a: 4.01, turnover: 8.40 }
+        },
+        // 10. 双策略共振 + 人形机器人
+        {
+          code: '603728', name: '鸣志电器', sector: '人形机器人',
+          floatCap: 215.0, volumeRatio: 1.68,
+          hasLimitUp20d: true, limitUpCount20d: 1, lastLimitUpDate: '12日前',
+          underInvestigation: false,
+          prevClose: 51.00, prevOpen: 51.00,
+          d1: { date: '昨日(D1)', o: 51.10, h: 51.80, l: 50.40, c: 51.25, v: 14.2, a: 7.28, turnover: 4.40 },
+          d2: { date: '今日(D2)', o: 51.30, h: 53.45, l: 51.10, c: 53.07, v: 21.8, a: 11.45, turnover: 6.85 }
+        },
+        // 11. 商业航天（高潮板块，非主线，但选股1入选）
+        {
+          code: '002465', name: '海格通信', sector: '商业航天',
+          floatCap: 274.0, volumeRatio: 1.52,
+          hasLimitUp20d: true, limitUpCount20d: 2, lastLimitUpDate: '2日前',
+          underInvestigation: false,
+          prevClose: 11.10, prevOpen: 11.10,
+          d1: { date: '昨日(D1)', o: 11.12, h: 11.35, l: 10.95, c: 11.08, v: 88.0, a: 9.78, turnover: 3.90 },
+          d2: { date: '今日(D2)', o: 11.15, h: 11.72, l: 11.10, c: 11.58, v: 152.0, a: 17.45, turnover: 6.75 }
+        },
+        // 12. 未入选对照：近20日无涨停记录
+        {
+          code: '002241', name: '歌尔股份', sector: '低空经济',
+          floatCap: 295.0, volumeRatio: 1.45,
+          hasLimitUp20d: false, limitUpCount20d: 0, lastLimitUpDate: '无',
+          underInvestigation: false,
+          prevClose: 22.00, prevOpen: 22.00,
+          d1: { date: '昨日(D1)', o: 22.05, h: 22.30, l: 21.80, c: 21.95, v: 95.0, a: 20.90, turnover: 3.10 },
+          d2: { date: '今日(D2)', o: 22.00, h: 22.95, l: 21.90, c: 22.78, v: 185.0, a: 41.80, turnover: 6.20 }
+        },
+        // 13. 未入选对照：市值超 300亿
+        {
+          code: '300308', name: '中际旭创', sector: '算力CPO',
+          floatCap: 1420.0, volumeRatio: 1.78,
+          hasLimitUp20d: true, limitUpCount20d: 1, lastLimitUpDate: '15日前',
+          underInvestigation: false,
+          prevClose: 124.00, prevOpen: 124.00,
+          d1: { date: '昨日(D1)', o: 124.50, h: 126.80, l: 123.10, c: 125.20, v: 28.0, a: 35.10, turnover: 2.60 },
+          d2: { date: '今日(D2)', o: 125.80, h: 132.40, l: 125.40, c: 131.27, v: 49.5, a: 64.20, turnover: 5.40 }
+        }
+      ]
+    };
+
+    // ==================== 全局应用状态 ====================
+    let appState = {
+      activeTab: 'screen1',
+      screen1Mode: 'passed',      // 'passed' | 'all'
+      screen2Mode: 'passed',      // 'passed' | 'all'
+      hotTierFilter: 'core',      // 'core' (>=5分) | 'all' (>=3分)
+      editingSectorId: null,
+      dataMode: 'fallback',       // 'online' | 'local' | 'fallback'
+      data: normalizeMarketPayload(DEFAULT_MARKET_DATA)
+    };
+
+    /**
+     * 安全 DOM 更新辅助函数，避免任何情况下出现 null.textContent 异常
+     */
+    function setElText(id, text, className) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = text;
+      if (typeof className === 'string') {
+        el.className = className;
+      }
+    }
+
+    function setElHtml(id, html) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.innerHTML = html;
+    }
+
+    /**
+     * 数据格式适配器：兼容远程 market_data.json 与自定义结构
+     */
+    function normalizeMarketPayload(raw) {
+      const indexChange = typeof raw.indexChange === 'number'
+        ? raw.indexChange
+        : (raw.benchmark?.shPct ?? 0);
+
+      const stocks = (raw.stocks || []).map((st, idx) => {
+        const d1Raw = st.d1 || {};
+        const d2Raw = st.d2 || {};
+        const d1 = {
+          date: d1Raw.date || '昨日(D1)',
+          o: Number(d1Raw.o ?? d1Raw.open ?? 0),
+          c: Number(d1Raw.c ?? d1Raw.close ?? 0),
+          h: Number(d1Raw.h ?? d1Raw.high ?? 0),
+          l: Number(d1Raw.l ?? d1Raw.low ?? 0),
+          v: Number(d1Raw.v ?? d1Raw.vol ?? 0),
+          a: Number(d1Raw.a ?? d1Raw.amount ?? 0),
+          turnover: Number(d1Raw.turnover ?? 0)
+        };
+        const d2 = {
+          date: d2Raw.date || '今日(D2)',
+          o: Number(d2Raw.o ?? d2Raw.open ?? 0),
+          c: Number(d2Raw.c ?? d2Raw.close ?? 0),
+          h: Number(d2Raw.h ?? d2Raw.high ?? 0),
+          l: Number(d2Raw.l ?? d2Raw.low ?? 0),
+          v: Number(d2Raw.v ?? d2Raw.vol ?? 0),
+          a: Number(d2Raw.a ?? d2Raw.amount ?? 0),
+          turnover: Number(d2Raw.turnover ?? st.turnover ?? 0)
+        };
+
+        const pctChange = d1.c > 0
+          ? +(((d2.c - d1.c) / d1.c) * 100).toFixed(2)
+          : Number(st.pctChange ?? 0);
+
+        const prevClose = Number(st.prevClose ?? st.prevD1Close ?? d1.o ?? 1);
+        const prevOpen = Number(st.prevOpen ?? prevClose);
+
+        const hasLimitUp20d = typeof st.hasLimitUp20d === 'boolean'
+          ? st.hasLimitUp20d
+          : (Number(st.limitUpCount20d ?? 0) >= 1);
+
+        const underInvestigation = Boolean(st.underInvestigation ?? st.isUnderInvestigation ?? false);
+        const floatCap = Number(st.floatCap ?? st.marketCap ?? 0);
+        const volumeRatio = Number(st.volumeRatio ?? 0);
+
+        return {
+          code: String(st.code || `00000${idx}`),
+          name: String(st.name || '未知标的'),
+          sector: String(st.sector || '未分类'),
+          floatCap,
+          volumeRatio,
+          hasLimitUp20d,
+          limitUpCount20d: Number(st.limitUpCount20d ?? (hasLimitUp20d ? 1 : 0)),
+          lastLimitUpDate: st.lastLimitUpDate || (hasLimitUp20d ? '近20日内' : '无'),
+          underInvestigation,
+          investigationReason: st.investigationReason || (underInvestigation ? '公告提示存在立案调查风险' : ''),
+          prevClose,
+          prevOpen,
+          pctChange,
+          d1,
+          d2
+        };
+      });
+
+      const sectors = (raw.sectors || []).map((sec, idx) => {
+        const avgChange = Number(sec.avgChange ?? sec.avgPct ?? 0);
+        const upRatio = Number(sec.upRatio ?? 0);
+        const limitUpCount = Number(sec.limitUpCount ?? 0);
+        const maxBoard = Number(sec.maxBoard ?? 0);
+        const mainInflow = Number(sec.mainInflow ?? sec.mainNetInflow ?? 0);
+        const volExpandRatio = Number(sec.volExpandRatio ?? sec.volExpansionPct ?? 0);
+        const catalyst = typeof sec.catalyst === 'string'
+          ? sec.catalyst
+          : (sec.hasCatalyst ? (sec.catalystText || '存在明确催化') : '');
+
+        const mc = sec.mainlineChecks || {
+          earlySupport: Boolean(sec.earlyLead1030 && upRatio > 70),
+          limitUpLadder: limitUpCount >= 5 && maxBoard >= 2,
+          coreLeader: Boolean(sec.hasBigCapLeader),
+          top20Turnover: Number(sec.top20TurnoverCount ?? 0) >= 3,
+          notClimax: Number(sec.stageDays ?? 1) <= 2 && limitUpCount <= 20
+        };
+
+        return {
+          id: sec.id || `sec_${idx}_${sec.name}`,
+          name: String(sec.name || '未命名板块'),
+          avgChange,
+          upRatio,
+          limitUpCount,
+          maxBoard,
+          mainInflow,
+          volExpandRatio,
+          catalyst,
+          mainlineChecks: {
+            earlySupport: Boolean(mc.earlySupport),
+            limitUpLadder: Boolean(mc.limitUpLadder),
+            coreLeader: Boolean(mc.coreLeader),
+            top20Turnover: Boolean(mc.top20Turnover),
+            notClimax: Boolean(mc.notClimax)
+          },
+          manualChecks: Array.isArray(sec.manualChecks) ? sec.manualChecks : null
+        };
+      });
+
+      return {
+        updateTime: raw.updateTime || new Date().toLocaleString('zh-CN', { hour12: false }),
+        indexChange,
+        shIndex: Number(raw.shIndex ?? raw.benchmark?.shIndex ?? 3386.42),
+        cybIndex: Number(raw.cybIndex ?? raw.benchmark?.cybIndex ?? 2248.15),
+        cybChange: Number(raw.cybChange ?? raw.benchmark?.cybPct ?? 1.42),
+        stocks,
+        sectors
+      };
+    }
+
+    // ==================== 核心算法 1：两日 K 线严格字段合并计算 ====================
+    function computeTwoDayMerge(stock) {
+      const d1 = stock.d1;
+      const d2 = stock.d2;
+      const prevClose = stock.prevClose || d1.o || 1;
+      const prevOpen = stock.prevOpen || prevClose;
+
+      const O = d1.o;
+      const C = d2.c;
+      const H = Math.max(d1.h, d2.h);
+      const L = Math.min(d1.l, d2.l);
+      const V = +(d1.v + d2.v).toFixed(2);
+      const A = +(d1.a + d2.a).toFixed(2);
+      const mergedTurnover = +(d1.turnover + d2.turnover).toFixed(2);
+
+      // 涨跌幅 = max(D1收盘, D2收盘) / 合并前一日开盘 - 1
+      const maxClose = Math.max(d1.c, d2.c);
+      const mergedPct = +(((maxClose / prevOpen) - 1) * 100).toFixed(2);
+
+      // 振幅 = (H - L) / 合并前一日收盘
+      const amplitude = +(((H - L) / prevClose) * 100).toFixed(2);
+
+      // 实体、上影线、下影线、阴阳
+      const body = +(C - O).toFixed(2);
+      const upperShadow = +(H - Math.max(O, C)).toFixed(2);
+      const lowerShadow = +(Math.min(O, C) - L).toFixed(2);
+      const isYang = C >= O; // C>=O为阳线，C<O为阴线
+
+      return {
+        timeRange: 'D1 ~ D2',
+        O, C, H, L, V, A,
+        mergedTurnover,
+        mergedPct,
+        amplitude,
+        body,
+        upperShadow,
+        lowerShadow,
+        isYang,
+        candleType: isYang ? '阳线' : '阴线'
+      };
+    }
+
+    // ==================== 核心算法 2：选股 1 评估（6项严格条件） ====================
+    function evaluateScreen1(stock) {
+      const c1 = stock.pctChange >= 3.0 && stock.pctChange <= 5.0;
+      const c2 = stock.hasLimitUp20d === true;
+      const c3 = stock.volumeRatio > 1.0;
+      const c4 = stock.d2.turnover >= 5.0 && stock.d2.turnover <= 10.0;
+      const c5 = stock.floatCap >= 50 && stock.floatCap <= 300;
+      const c6 = !stock.underInvestigation;
+
+      const checks = [
+        { label: '当日涨幅 3%~5%', val: `${stock.pctChange > 0 ? '+' : ''}${stock.pctChange.toFixed(2)}%`, pass: c1 },
+        { label: '近20日有涨停记录', val: c2 ? `有 (${stock.lastLimitUpDate})` : '无涨停记录', pass: c2 },
+        { label: '量比 > 1.0', val: stock.volumeRatio.toFixed(2), pass: c3 },
+        { label: '换手率 5%~10%', val: `${stock.d2.turnover.toFixed(2)}%`, pass: c4 },
+        { label: '流通市值 50~300亿', val: `${stock.floatCap.toFixed(1)}亿`, pass: c5 },
+        { label: '剔除立案调查', val: c6 ? '正常无立案' : '立案调查警示', pass: c6 }
+      ];
+
+      return {
+        passed: c1 && c2 && c3 && c4 && c5 && c6,
+        checks,
+        failReasons: checks.filter(x => !x.pass).map(x => x.label)
+      };
+    }
+
+    // ==================== 核心算法 3：选股 2 评估（两日合并后6项条件） ====================
+    function evaluateScreen2(stock) {
+      const merged = computeTwoDayMerge(stock);
+      const c1 = merged.mergedPct >= 3.0 && merged.mergedPct <= 5.0;
+      const c2 = stock.hasLimitUp20d === true;
+      const c3 = stock.volumeRatio > 1.6;
+      const c4 = merged.mergedTurnover >= 10.0 && merged.mergedTurnover <= 20.0;
+      const c5 = stock.floatCap >= 50 && stock.floatCap <= 300;
+      const c6 = !stock.underInvestigation;
+
+      const checks = [
+        { label: '合并涨幅 3%~5%', val: `${merged.mergedPct > 0 ? '+' : ''}${merged.mergedPct.toFixed(2)}%`, pass: c1 },
+        { label: '近20日有涨停记录', val: c2 ? `有 (${stock.lastLimitUpDate})` : '无涨停记录', pass: c2 },
+        { label: '量比 > 1.6', val: stock.volumeRatio.toFixed(2), pass: c3 },
+        { label: '合并换手 10%~20%', val: `${merged.mergedTurnover.toFixed(2)}%`, pass: c4 },
+        { label: '流通市值 50~300亿', val: `${stock.floatCap.toFixed(1)}亿`, pass: c5 },
+        { label: '剔除立案调查', val: c6 ? '正常无立案' : '立案调查警示', pass: c6 }
+      ];
+
+      return {
+        passed: c1 && c2 && c3 && c4 && c5 && c6,
+        merged,
+        checks,
+        failReasons: checks.filter(x => !x.pass).map(x => x.label)
+      };
+    }
+
+    // ==================== 核心算法 4：热点板块 6 维自动打分 ====================
+    function evaluateHotSector(sector, indexChange) {
+      const beatBenchmark = +(sector.avgChange - indexChange).toFixed(2);
+      const hasCatalyst = Boolean(sector.catalyst && sector.catalyst.trim().length > 0);
+      const rules = [
+        {
+          id: 1,
+          title: '平均涨幅跑赢大盘 ≥ 2%',
+          detail: `板块 ${sector.avgChange > 0 ? '+' : ''}${sector.avgChange.toFixed(2)}% vs 大盘 ${indexChange > 0 ? '+' : ''}${indexChange.toFixed(2)}% (超额 ${beatBenchmark > 0 ? '+' : ''}${beatBenchmark}%)`,
+          pass: beatBenchmark >= 2.0
+        },
+        {
+          id: 2,
+          title: '板块上涨家数占比 ≥ 60%',
+          detail: `当前上涨占比 ${sector.upRatio.toFixed(1)}%`,
+          pass: sector.upRatio >= 60.0
+        },
+        {
+          id: 3,
+          title: '涨停家数 ≥ 2 且有 2板及以上',
+          detail: `涨停 ${sector.limitUpCount} 家 · 最高连板 ${sector.maxBoard} 板`,
+          pass: sector.limitUpCount >= 2 && sector.maxBoard >= 2
+        },
+        {
+          id: 4,
+          title: '主力净流入为正',
+          detail: `主力净流入 ${sector.mainInflow >= 0 ? '+' : ''}${sector.mainInflow.toFixed(1)} 亿元`,
+          pass: sector.mainInflow > 0
+        },
+        {
+          id: 5,
+          title: '当日成交额较5日均放大 ≥ 50%',
+          detail: `较5日均量能变化 ${sector.volExpandRatio >= 0 ? '+' : ''}${sector.volExpandRatio.toFixed(1)}%`,
+          pass: sector.volExpandRatio >= 50.0
+        },
+        {
+          id: 6,
+          title: '明确政策/订单/业绩催化',
+          detail: hasCatalyst ? sector.catalyst : '暂无明确基本面催化',
+          pass: hasCatalyst
+        }
+      ];
+
+      const score = rules.filter(r => r.pass).length;
+      let tier = 'none';
+      let tierLabel = '不算热点';
+      if (score >= 5) {
+        tier = 'core';
+        tierLabel = '当日核心热点';
+      } else if (score >= 3) {
+        tier = 'branch';
+        tierLabel = '支线热点 / 轮动候选';
+      }
+
+      return { score, tier, tierLabel, rules };
+    }
+
+    // ==================== 核心算法 5：全市场板块 5 项主线判定 ====================
+    function evaluateMainlineSector(sector) {
+      const mc = sector.mainlineChecks;
+      const defaultChecks = [
+        Boolean(mc.earlySupport),
+        Boolean(mc.limitUpLadder),
+        Boolean(mc.coreLeader),
+        Boolean(mc.top20Turnover),
+        Boolean(mc.notClimax)
+      ];
+
+      const activeChecks = Array.isArray(sector.manualChecks) ? sector.manualChecks : defaultChecks;
+      const checkCount = activeChecks.filter(Boolean).length;
+
+      const criteria = [
+        {
+          idx: 0,
+          name: '早盘启动与全天承接',
+          desc: `10:30前确立领涨，14:30分时稳居均价线上方，且上涨家数占比 > 70%（当前 ${sector.upRatio.toFixed(1)}%）`,
+          checked: activeChecks[0]
+        },
+        {
+          idx: 1,
+          name: '涨停梯队完整',
+          desc: `板块涨停家数达到 5 家及以上（当前 ${sector.limitUpCount} 家），且具备连板高标带队（最高 ${sector.maxBoard} 板）`,
+          checked: activeChecks[1]
+        },
+        {
+          idx: 2,
+          name: '趋势中军放量表态',
+          desc: '板块内存在流通市值 100 亿以上的核心大票放量大涨，而非纯小盘股情绪炒作',
+          checked: activeChecks[2]
+        },
+        {
+          idx: 3,
+          name: '成交额全市场共振',
+          desc: '全市场个股成交额前 20 名中，有 3 只及以上红盘强势股归属该板块',
+          checked: activeChecks[3]
+        },
+        {
+          idx: 4,
+          name: '未进入高潮透支期',
+          desc: '处于启动第 1～2 天或分歧修复日，而非连续普涨 2～3 天后当日涨停超 20 家的全面高潮日',
+          checked: activeChecks[4]
+        }
+      ];
+
+      let level = 'none';
+      let verdict = '非主线，不参与';
+      if (checkCount >= 4) {
+        level = 'true_mainline';
+        verdict = '真主线，可重点参与';
+      } else if (checkCount >= 2) {
+        level = 'sub_mainline';
+        verdict = '次主线或过渡题材，谨慎';
+      }
+
+      return { checkCount, level, verdict, criteria, isManual: Array.isArray(sector.manualChecks) };
+    }
+
+    // ==================== 迷你 SVG K线合并对比图生成器 ====================
+    function renderMergeCandleSvg(stock, merged) {
+      const d1 = stock.d1;
+      const d2 = stock.d2;
+      const allPrices = [d1.h, d1.l, d2.h, d2.l, merged.H, merged.L];
+      const maxP = Math.max(...allPrices);
+      const minP = Math.min(...allPrices);
+      const range = Math.max(maxP - minP, 0.01);
+
+      const mapY = (price) => 62 - ((price - minP) / range) * 50;
+
+      const drawOneCandle = (cx, o, h, l, c, label, isHighlight = false) => {
+        const isUp = c >= o;
+        const color = isUp ? '#EF4444' : '#10B981';
+        const yHigh = mapY(h);
+        const yLow = mapY(l);
+        const yTop = mapY(Math.max(o, c));
+        const yBot = mapY(Math.min(o, c));
+        const bodyH = Math.max(yBot - yTop, 2.5);
+
+        return `
+          ${isHighlight ? `<rect x="${cx - 16}" y="4" width="32" height="62" rx="6" fill="rgba(245, 158, 11, 0.12)" stroke="rgba(245, 158, 11, 0.35)" stroke-dasharray="2,2"/>` : ''}
+          <line x1="${cx}" y1="${yHigh.toFixed(1)}" x2="${cx}" y2="${yLow.toFixed(1)}" stroke="${color}" stroke-width="1.5" />
+          <rect x="${cx - 6}" y="${yTop.toFixed(1)}" width="12" height="${bodyH.toFixed(1)}" rx="1.5" fill="${color}" />
+          <text x="${cx}" y="76" text-anchor="middle" font-size="8.5" fill="#94A3B8" font-family="sans-serif">${label}</text>
+        `;
+      };
+
+      return `
+        <svg viewBox="0 0 165 80" class="w-full h-20 select-none">
+          ${drawOneCandle(26, d1.o, d1.h, d1.l, d1.c, 'D1昨日', false)}
+          <text x="51" y="40" text-anchor="middle" font-size="11" fill="#64748B">+</text>
+          ${drawOneCandle(76, d2.o, d2.h, d2.l, d2.c, 'D2今日', false)}
+          <path d="M98 37 L111 37 M107 33 L111 37 L107 41" stroke="#F59E0B" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+          ${drawOneCandle(138, merged.O, merged.H, merged.L, merged.C, '合并K线', true)}
+        </svg>
+      `;
+    }
+
+    // ==================== 全局渲染驱动引擎 ====================
+    function renderAll() {
+      const { updateTime, indexChange, shIndex, cybIndex, cybChange, sectors, stocks } = appState.data;
+
+      // 1. 更新顶部数据源状态徽标与时间戳
+      if (appState.dataMode === 'online') {
+        setElText(
+          'dataSourceBadge',
+          `在线JSON · ${updateTime}`,
+          'text-[10px] px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-500 font-semibold truncate'
+        );
+        setElText('marketClock', `远程数据源已同步 · 共 ${stocks.length} 只标的`);
+      } else if (appState.dataMode === 'local') {
+        setElText(
+          'dataSourceBadge',
+          `本地JSON · ${updateTime}`,
+          'text-[10px] px-1.5 py-0.5 rounded-md bg-blue-500/15 text-blue-400 font-semibold truncate'
+        );
+        setElText('marketClock', `本地文件已载入 · 共 ${stocks.length} 只标的`);
+      } else {
+        setElText(
+          'dataSourceBadge',
+          '离线演示数据（兜底模式）',
+          'text-[10px] px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-500 font-semibold truncate'
+        );
+        setElText('marketClock', '未检测到远程JSON，已启用内置仿真库');
+      }
+
+      // 2. 更新顶部大盘数据
+      setElText('shIndexVal', shIndex.toFixed(2));
+      setElText(
+        'shIndexPct',
+        `${indexChange >= 0 ? '+' : ''}${indexChange.toFixed(2)}%`,
+        `text-[11px] font-bold font-mono ${indexChange >= 0 ? 'text-red-500' : 'text-emerald-500'}`
+      );
+
+      setElText('cybIndexVal', cybIndex.toFixed(2));
+      setElText(
+        'cybIndexPct',
+        `${cybChange >= 0 ? '+' : ''}${cybChange.toFixed(2)}%`,
+        `text-[11px] font-bold font-mono ${cybChange >= 0 ? 'text-red-500' : 'text-emerald-500'}`
+      );
+
+      // 3. 计算全市场所有股票的选股1与选股2结果
+      const enrichedStocks = stocks.map(s => {
+        const s1 = evaluateScreen1(s);
+        const s2 = evaluateScreen2(s);
+        return { ...s, s1, s2 };
+      });
+
+      const s1Passed = enrichedStocks.filter(s => s.s1.passed);
+      const s2Passed = enrichedStocks.filter(s => s.s2.passed);
+
+      // 合并去重入选池（标注来源：选股1 / 选股2 / 双策略共振）
+      const unionMap = new Map();
+      s1Passed.forEach(s => unionMap.set(s.code, { ...s, sourceTag: '选股1' }));
+      s2Passed.forEach(s => {
+        if (unionMap.has(s.code)) {
+          unionMap.get(s.code).sourceTag = '双策略共振';
+        } else {
+          unionMap.set(s.code, { ...s, sourceTag: '选股2' });
+        }
+      });
+      const unionSelectedStocks = Array.from(unionMap.values());
+      const resonanceCount = unionSelectedStocks.filter(s => s.sourceTag === '双策略共振').length;
+
+      // 更新顶部与底部角标
+      setElText('poolSummaryCount', `${unionSelectedStocks.length}只`);
+      setElText('resonanceSummaryCount', `共振${resonanceCount}`);
+      setElText('screen1CountBadge', `入选 ${s1Passed.length} 只`);
+      setElText('screen2CountBadge', `入选 ${s2Passed.length} 只`);
+      setElText('badge-tab1', String(s1Passed.length));
+      setElText('badge-tab2', String(s2Passed.length));
+
+      // 4. 渲染 Tab 1: 选股1列表
+      renderScreen1List(enrichedStocks);
+
+      // 5. 渲染 Tab 2: 选股2列表
+      renderScreen2List(enrichedStocks);
+
+      // 6. 计算板块热点得分与主线判定
+      const enrichedSectors = sectors.map(sec => ({
+        ...sec,
+        hotEval: evaluateHotSector(sec, indexChange),
+        mainlineEval: evaluateMainlineSector(sec)
+      }));
+
+      const coreHotCount = enrichedSectors.filter(s => s.hotEval.score >= 5).length;
+      const trueMainlineCount = enrichedSectors.filter(s => s.mainlineEval.level === 'true_mainline').length;
+      setElText('badge-tab3', String(coreHotCount));
+      setElText('badge-tab4', String(trueMainlineCount));
+
+      // 7. 渲染 Tab 3: 热点板块 & 交叉选股
+      renderHotTab(enrichedSectors, unionSelectedStocks);
+
+      // 8. 渲染 Tab 4: 主线判定 & 真主线交叉选股
+      renderMainlineTab(enrichedSectors, unionSelectedStocks);
+    }
+
+    // ==================== 渲染 Tab 1：选股 1 ====================
+    function renderScreen1List(enrichedStocks) {
+      const list = appState.screen1Mode === 'passed'
+        ? enrichedStocks.filter(s => s.s1.passed)
+        : enrichedStocks;
+
+      if (list.length === 0) {
+        setElHtml('screen1List', `<div class="p-6 text-center rounded-2xl bg-white dark:bg-[#131A2A] border border-slate-200 dark:border-slate-800 text-xs text-slate-400">当前筛选条件下暂无入选个股，可切换「全部股票诊断」查看剔除原因。</div>`);
+        return;
+      }
+
+      const html = list.map(s => {
+        const isUp = s.pctChange >= 0;
+        const pctColor = isUp ? 'text-red-500' : 'text-emerald-500';
+        const badgeHtml = s.underInvestigation
+          ? `<span class="text-[10px] px-1.5 py-0.5 rounded-md bg-red-500/20 text-red-500 font-bold">⚠ 立案调查剔除</span>`
+          : s.s1.passed
+            ? `<span class="text-[10px] px-1.5 py-0.5 rounded-md bg-red-500/15 text-red-500 font-bold">✓ 选股1入选</span>`
+            : `<span class="text-[10px] px-1.5 py-0.5 rounded-md bg-slate-200 dark:bg-slate-800 text-slate-500 font-medium">未入选 (${s.s1.failReasons.length}项不符)</span>`;
+
+        return `
+          <div onclick="openStockDetail('${s.code}')" class="tap-scale rounded-2xl bg-white dark:bg-[#131A2A] border ${s.underInvestigation ? 'border-red-500/50' : s.s1.passed ? 'border-red-500/25' : 'border-slate-200/80 dark:border-slate-800'} p-3.5 shadow-sm cursor-pointer">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-[15px] font-bold">${s.name}</span>
+                  <span class="text-xs font-mono text-slate-400">${s.code}</span>
+                  <span class="text-[10px] px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium">${s.sector}</span>
+                </div>
+                <div class="mt-1 flex items-center gap-1.5 flex-wrap">
+                  ${badgeHtml}
+                  ${s.s2.passed ? `<span class="text-[10px] px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-500 font-bold">⚡ 双策略共振</span>` : ''}
+                </div>
+              </div>
+              <div class="text-right font-mono">
+                <div class="text-base font-extrabold ${pctColor}">${isUp ? '+' : ''}${s.pctChange.toFixed(2)}%</div>
+                <div class="text-[11px] text-slate-400">现价 ${s.d2.c.toFixed(2)}</div>
+              </div>
+            </div>
+
+            <!-- 关键量化指标 4宫格 -->
+            <div class="mt-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800/80 grid grid-cols-4 gap-1.5 text-center font-mono">
+              <div class="bg-slate-50 dark:bg-slate-900/70 rounded-lg py-1.5 px-1">
+                <div class="text-[9px] text-slate-400 font-sans">量比(&gt;1)</div>
+                <div class="text-xs font-bold ${s.volumeRatio > 1 ? 'text-red-500' : 'text-slate-400'}">${s.volumeRatio.toFixed(2)}</div>
+              </div>
+              <div class="bg-slate-50 dark:bg-slate-900/70 rounded-lg py-1.5 px-1">
+                <div class="text-[9px] text-slate-400 font-sans">换手(5~10%)</div>
+                <div class="text-xs font-bold ${s.d2.turnover >= 5 && s.d2.turnover <= 10 ? 'text-red-500' : 'text-slate-400'}">${s.d2.turnover.toFixed(2)}%</div>
+              </div>
+              <div class="bg-slate-50 dark:bg-slate-900/70 rounded-lg py-1.5 px-1">
+                <div class="text-[9px] text-slate-400 font-sans">市值(50~300)</div>
+                <div class="text-xs font-bold ${s.floatCap >= 50 && s.floatCap <= 300 ? 'text-slate-800 dark:text-slate-200' : 'text-slate-400'}">${s.floatCap.toFixed(0)}亿</div>
+              </div>
+              <div class="bg-slate-50 dark:bg-slate-900/70 rounded-lg py-1.5 px-1">
+                <div class="text-[9px] text-slate-400 font-sans">20日涨停</div>
+                <div class="text-xs font-bold ${s.hasLimitUp20d ? 'text-amber-500' : 'text-slate-400'}">${s.hasLimitUp20d ? '有' : '无'}</div>
+              </div>
+            </div>
+
+            ${!s.s1.passed ? `
+              <div class="mt-2 text-[10px] text-red-400 bg-red-500/8 px-2 py-1 rounded-lg">
+                剔除诊断：${s.underInvestigation ? (s.investigationReason || '存在立案调查风险') : s.s1.failReasons.join(' · ')}
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+
+      setElHtml('screen1List', html);
+    }
+
+    // ==================== 渲染 Tab 2：选股 2（两日K线合并） ====================
+    function renderScreen2List(enrichedStocks) {
+      const list = appState.screen2Mode === 'passed'
+        ? enrichedStocks.filter(s => s.s2.passed)
+        : enrichedStocks;
+
+      if (list.length === 0) {
+        setElHtml('screen2List', `<div class="p-6 text-center rounded-2xl bg-white dark:bg-[#131A2A] border border-slate-200 dark:border-slate-800 text-xs text-slate-400">当前无符合两日合并条件的股票。</div>`);
+        return;
+      }
+
+      const html = list.map(s => {
+        const m = s.s2.merged;
+        const pctColor = m.mergedPct >= 0 ? 'text-red-500' : 'text-emerald-500';
+        const yangBadge = m.isYang
+          ? `<span class="text-[10px] px-1.5 py-0.5 rounded-md bg-red-500/15 text-red-500 font-bold">合并阳线 (C&ge;O)</span>`
+          : `<span class="text-[10px] px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-500 font-bold">合并阴线 (C&lt;O)</span>`;
+
+        return `
+          <div onclick="openStockDetail('${s.code}')" class="tap-scale rounded-2xl bg-white dark:bg-[#131A2A] border ${s.s2.passed ? 'border-amber-500/35' : 'border-slate-200/80 dark:border-slate-800'} p-3.5 shadow-sm cursor-pointer space-y-2.5">
+            <div class="flex items-start justify-between">
+              <div>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-[15px] font-bold">${s.name}</span>
+                  <span class="text-xs font-mono text-slate-400">${s.code}</span>
+                  <span class="text-[10px] px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${s.sector}</span>
+                </div>
+                <div class="mt-1 flex items-center gap-1.5 flex-wrap">
+                  ${yangBadge}
+                  ${s.s2.passed ? `<span class="text-[10px] px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-500 font-bold">✓ 选股2入选</span>` : `<span class="text-[10px] px-1.5 py-0.5 rounded-md bg-slate-200 dark:bg-slate-800 text-slate-500">未入选</span>`}
+                  ${s.s1.passed ? `<span class="text-[10px] px-1.5 py-0.5 rounded-md bg-red-500/15 text-red-500 font-bold">⚡ 双策略共振</span>` : ''}
+                </div>
+              </div>
+              <div class="text-right font-mono">
+                <div class="text-[10px] text-slate-400 font-sans">合并涨跌幅</div>
+                <div class="text-base font-extrabold ${pctColor}">${m.mergedPct >= 0 ? '+' : ''}${m.mergedPct.toFixed(2)}%</div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-12 gap-2 items-center bg-slate-50 dark:bg-slate-900/75 rounded-xl p-2 border border-slate-100 dark:border-slate-800/80">
+              <div class="col-span-6">
+                ${renderMergeCandleSvg(s, m)}
+              </div>
+              <div class="col-span-6 space-y-1 text-[10px] font-mono">
+                <div class="flex justify-between"><span class="text-slate-400 font-sans">时间周期:</span><span>${m.timeRange}</span></div>
+                <div class="flex justify-between"><span class="text-slate-400 font-sans">两日换手:</span><span class="font-bold ${m.mergedTurnover >= 10 && m.mergedTurnover <= 20 ? 'text-amber-500' : ''}">${m.mergedTurnover.toFixed(2)}%</span></div>
+                <div class="flex justify-between"><span class="text-slate-400 font-sans">合并振幅:</span><span>${m.amplitude.toFixed(2)}%</span></div>
+                <div class="flex justify-between"><span class="text-slate-400 font-sans">实体(C-O):</span><span class="${m.body >= 0 ? 'text-red-500' : 'text-emerald-500'}">${m.body >= 0 ? '+' : ''}${m.body.toFixed(2)}</span></div>
+                <div class="flex justify-between"><span class="text-slate-400 font-sans">上/下影线:</span><span>${m.upperShadow.toFixed(2)} / ${m.lowerShadow.toFixed(2)}</span></div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-4 gap-1 text-[10px] font-mono bg-slate-50/70 dark:bg-slate-900/40 p-2 rounded-xl">
+              <div><span class="text-slate-400">O:</span>${m.O.toFixed(2)}</div>
+              <div><span class="text-slate-400">C:</span>${m.C.toFixed(2)}</div>
+              <div><span class="text-slate-400">H:</span>${m.H.toFixed(2)}</div>
+              <div><span class="text-slate-400">L:</span>${m.L.toFixed(2)}</div>
+              <div class="col-span-2"><span class="text-slate-400">成交量V:</span>${m.V.toFixed(1)}</div>
+              <div class="col-span-2"><span class="text-slate-400">成交额A:</span>${m.A.toFixed(2)}亿</div>
+            </div>
+
+            ${!s.s2.passed ? `
+              <div class="text-[10px] text-amber-500 bg-amber-500/10 px-2 py-1 rounded-lg">
+                合并筛选未达标：${s.underInvestigation ? '立案调查剔除' : s.s2.failReasons.join(' · ')}
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+
+      setElHtml('screen2List', html);
+    }
+
+    // ==================== 渲染 Tab 3：热点板块筛选与交叉选股 ====================
+    function renderHotTab(enrichedSectors, unionSelectedStocks) {
+      const minScore = appState.hotTierFilter === 'core' ? 5 : 3;
+      const qualifiedSectorNames = new Set(
+        enrichedSectors.filter(sec => sec.hotEval.score >= minScore).map(sec => sec.name)
+      );
+
+      const linkedStocks = unionSelectedStocks.filter(st => qualifiedSectorNames.has(st.sector));
+
+      if (linkedStocks.length === 0) {
+        setElHtml('hotLinkedStocksList', `<div class="text-[11px] text-slate-500 dark:text-slate-400 py-2 text-center bg-white/60 dark:bg-slate-900/50 rounded-xl">当前条件（&ge;${minScore}分热点）下暂无匹配的选股结果</div>`);
+      } else {
+        setElHtml('hotLinkedStocksList', linkedStocks.map(st => `
+          <div onclick="openStockDetail('${st.code}')" class="tap-scale flex items-center justify-between p-2.5 rounded-xl bg-white/90 dark:bg-slate-900/90 border border-red-500/20 shadow-xs cursor-pointer">
+            <div>
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-bold">${st.name}</span>
+                <span class="text-[10px] font-mono text-slate-400">${st.code}</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded bg-red-500/15 text-red-500 font-semibold">${st.sector}</span>
+              </div>
+              <div class="mt-1 flex items-center gap-1.5">
+                <span class="text-[10px] px-1.5 py-0.5 rounded font-bold ${st.sourceTag === '双策略共振' ? 'bg-amber-500 text-slate-950' : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}">${st.sourceTag}</span>
+                <span class="text-[10px] text-slate-400 font-mono">量比${st.volumeRatio.toFixed(2)} · 市值${st.floatCap.toFixed(0)}亿</span>
+              </div>
+            </div>
+            <div class="text-right font-mono">
+              <div class="text-sm font-extrabold text-red-500">+${st.pctChange.toFixed(2)}%</div>
+              <div class="text-[10px] text-slate-400">合并+${st.s2.merged.mergedPct.toFixed(2)}%</div>
+            </div>
+          </div>
+        `).join(''));
+      }
+
+      const sortedSectors = [...enrichedSectors].sort((a, b) => b.hotEval.score - a.hotEval.score);
+
+      setElHtml('hotSectorsList', sortedSectors.map(sec => {
+        const h = sec.hotEval;
+        let badgeStyle = 'bg-slate-200 dark:bg-slate-800 text-slate-500';
+        if (h.tier === 'core') badgeStyle = 'bg-gradient-to-r from-red-500 to-amber-500 text-white shadow-xs';
+        else if (h.tier === 'branch') badgeStyle = 'bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30';
+
+        return `
+          <div class="rounded-2xl bg-white dark:bg-[#131A2A] border ${h.tier === 'core' ? 'border-red-500/35' : 'border-slate-200/80 dark:border-slate-800'} p-3.5 shadow-sm space-y-2.5">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="text-sm font-bold">${sec.name}</span>
+                <span class="text-xs font-mono font-bold ${sec.avgChange >= 0 ? 'text-red-500' : 'text-emerald-500'}">${sec.avgChange >= 0 ? '+' : ''}${sec.avgChange.toFixed(2)}%</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-mono font-extrabold ${h.score >= 5 ? 'text-red-500' : h.score >= 3 ? 'text-amber-500' : 'text-slate-400'}">${h.score}/6分</span>
+                <span class="text-[10px] px-2 py-0.5 rounded-full font-bold ${badgeStyle}">${h.tierLabel}</span>
+              </div>
+            </div>
+
+            <div class="space-y-1.5 pt-1 border-t border-slate-100 dark:border-slate-800/80">
+              ${h.rules.map(r => `
+                <div onclick="${r.id === 6 ? `openCatalystModal('${sec.id}')` : ''}" class="flex items-start justify-between gap-2 text-[11px] ${r.id === 6 ? 'cursor-pointer p-1.5 -mx-1.5 rounded-lg bg-slate-50 dark:bg-slate-900/70 hover:bg-slate-100' : ''}">
+                  <div class="flex items-start gap-1.5">
+                    <span class="mt-0.5 font-bold ${r.pass ? 'text-red-500' : 'text-slate-400'}">${r.pass ? '✓' : '✕'}</span>
+                    <div>
+                      <span class="font-medium ${r.pass ? 'text-slate-800 dark:text-slate-200' : 'text-slate-400'}">${r.title}</span>
+                      <div class="text-[10px] text-slate-400 leading-snug">${r.detail} ${r.id === 6 ? '<span class="text-amber-500 underline ml-1">编辑催化</span>' : ''}</div>
+                    </div>
+                  </div>
+                  <span class="font-mono text-[10px] shrink-0 ${r.pass ? 'text-red-500 font-bold' : 'text-slate-400'}">${r.pass ? '+1分' : '0分'}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }).join(''));
+    }
+
+    // ==================== 渲染 Tab 4：全市场板块主线判定 ====================
+    function renderMainlineTab(enrichedSectors, unionSelectedStocks) {
+      const trueMainlineSectors = enrichedSectors.filter(sec => sec.mainlineEval.level === 'true_mainline');
+      const trueMainlineNames = new Set(trueMainlineSectors.map(sec => sec.name));
+
+      const mainlineStocks = unionSelectedStocks.filter(st => trueMainlineNames.has(st.sector));
+      window.__currentMainlineCodes = mainlineStocks.map(s => `${s.code} ${s.name}`);
+
+      if (mainlineStocks.length === 0) {
+        setElHtml('mainlineLinkedStocksList', `<div class="text-[11px] text-slate-500 dark:text-slate-400 py-2.5 text-center bg-white/60 dark:bg-slate-900/50 rounded-xl">当前暂无同时满足「真主线(4~5项)」与「选股1/选股2」的标的</div>`);
+      } else {
+        setElHtml('mainlineLinkedStocksList', mainlineStocks.map(st => `
+          <div onclick="openStockDetail('${st.code}')" class="tap-scale flex items-center justify-between p-2.5 rounded-xl bg-white/95 dark:bg-slate-900/95 border border-amber-500/35 shadow-xs cursor-pointer">
+            <div>
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-bold">${st.name}</span>
+                <span class="text-[10px] font-mono text-slate-400">${st.code}</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-600 dark:text-amber-400 font-bold">👑 ${st.sector}</span>
+              </div>
+              <div class="mt-1 flex items-center gap-1.5">
+                <span class="text-[10px] px-1.5 py-0.5 rounded font-bold ${st.sourceTag === '双策略共振' ? 'bg-red-500 text-white' : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'}">${st.sourceTag}</span>
+                <span class="text-[10px] text-slate-400 font-mono">换手${st.d2.turnover.toFixed(1)}% · 市值${st.floatCap.toFixed(0)}亿</span>
+              </div>
+            </div>
+            <div class="text-right font-mono">
+              <div class="text-sm font-extrabold text-red-500">+${st.pctChange.toFixed(2)}%</div>
+              <div class="text-[10px] text-amber-500">主线优选</div>
+            </div>
+          </div>
+        `).join(''));
+      }
+
+      const sorted = [...enrichedSectors].sort((a, b) => b.mainlineEval.checkCount - a.mainlineEval.checkCount);
+
+      setElHtml('mainlineSectorsList', sorted.map(sec => {
+        const ml = sec.mainlineEval;
+        let cardBorder = 'border-slate-200/80 dark:border-slate-800';
+        let verdictBadge = 'bg-slate-200 dark:bg-slate-800 text-slate-500';
+        if (ml.level === 'true_mainline') {
+          cardBorder = 'border-amber-500/50';
+          verdictBadge = 'bg-gradient-to-r from-amber-500 to-red-500 text-white shadow-xs';
+        } else if (ml.level === 'sub_mainline') {
+          cardBorder = 'border-blue-500/30';
+          verdictBadge = 'bg-blue-500/15 text-blue-500 border border-blue-500/30';
+        }
+
+        return `
+          <div class="rounded-2xl bg-white dark:bg-[#131A2A] border ${cardBorder} p-3.5 shadow-sm space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-1.5">
+                  <span class="text-sm font-bold">${sec.name}</span>
+                  <span class="text-xs font-mono font-bold ${sec.avgChange >= 0 ? 'text-red-500' : 'text-emerald-500'}">${sec.avgChange >= 0 ? '+' : ''}${sec.avgChange.toFixed(2)}%</span>
+                  ${ml.isManual ? `<span class="text-[9px] px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-400">手动修正</span>` : ''}
+                </div>
+                <div class="mt-1 flex items-center gap-1.5">
+                  <span class="text-[11px] font-mono font-extrabold text-amber-500">打钩 ${ml.checkCount}/5 项</span>
+                  <span class="text-[10px] px-2 py-0.5 rounded-full font-bold ${verdictBadge}">${ml.verdict}</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800/80">
+              ${ml.criteria.map(c => `
+                <div onclick="toggleMainlineCheck('${sec.id}', ${c.idx})" class="tap-scale flex items-start gap-2.5 p-2 rounded-xl ${c.checked ? 'bg-amber-500/10 border border-amber-500/25' : 'bg-slate-50 dark:bg-slate-900/60 border border-transparent'} cursor-pointer">
+                  <div class="mt-0.5 w-4 h-4 rounded flex items-center justify-center shrink-0 ${c.checked ? 'bg-amber-500 text-slate-950 font-bold' : 'border border-slate-400 dark:border-slate-600'} text-xs">
+                    ${c.checked ? '☑' : ''}
+                  </div>
+                  <div class="flex-1">
+                    <div class="text-xs font-bold ${c.checked ? 'text-slate-900 dark:text-white' : 'text-slate-500 dark:text-slate-400'}">${c.name}</div>
+                    <div class="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">${c.desc}</div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }).join(''));
+    }
+
+    // ==================== 交互控制逻辑 ====================
+    function switchTab(tabName) {
+      appState.activeTab = tabName;
+      const tabs = ['screen1', 'screen2', 'hot', 'mainline'];
+      tabs.forEach(t => {
+        const sec = document.getElementById(`tab-${t}`);
+        const nav = document.getElementById(`nav-${t}`);
+        if (sec) {
+          sec.classList.toggle('hidden', t !== tabName);
+        }
+        if (nav) {
+          if (t === tabName) {
+            nav.classList.remove('text-slate-400', 'dark:text-slate-500');
+            nav.classList.add('text-red-500');
+          } else {
+            nav.classList.remove('text-red-500');
+            nav.classList.add('text-slate-400', 'dark:text-slate-500');
+          }
+        }
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function setScreen1Mode(mode) {
+      appState.screen1Mode = mode;
+      const btnPassed = document.getElementById('btn-s1-passed');
+      const btnAll = document.getElementById('btn-s1-all');
+      if (btnPassed && btnAll) {
+        if (mode === 'passed') {
+          btnPassed.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-red-500 shadow-xs transition';
+          btnAll.className = 'px-3 py-1.5 rounded-lg text-xs font-medium text-slate-500 dark:text-slate-400 transition';
+        } else {
+          btnAll.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-red-500 shadow-xs transition';
+          btnPassed.className = 'px-3 py-1.5 rounded-lg text-xs font-medium text-slate-500 dark:text-slate-400 transition';
+        }
+      }
+      renderAll();
+    }
+
+    function setScreen2Mode(mode) {
+      appState.screen2Mode = mode;
+      const btnPassed = document.getElementById('btn-s2-passed');
+      const btnAll = document.getElementById('btn-s2-all');
+      if (btnPassed && btnAll) {
+        if (mode === 'passed') {
+          btnPassed.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-amber-500 shadow-xs transition';
+          btnAll.className = 'px-3 py-1.5 rounded-lg text-xs font-medium text-slate-500 dark:text-slate-400 transition';
+        } else {
+          btnAll.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-amber-500 shadow-xs transition';
+          btnPassed.className = 'px-3 py-1.5 rounded-lg text-xs font-medium text-slate-500 dark:text-slate-400 transition';
+        }
+      }
+      renderAll();
+    }
+
+    function setHotTierFilter(tier) {
+      appState.hotTierFilter = tier;
+      const btnCore = document.getElementById('btn-hot-core');
+      const btnAll = document.getElementById('btn-hot-all');
+      if (btnCore && btnAll) {
+        if (tier === 'core') {
+          btnCore.className = 'px-2 py-1 rounded-lg text-[11px] font-bold bg-red-500 text-white';
+          btnAll.className = 'px-2 py-1 rounded-lg text-[11px] font-medium text-slate-500 dark:text-slate-400';
+        } else {
+          btnAll.className = 'px-2 py-1 rounded-lg text-[11px] font-bold bg-red-500 text-white';
+          btnCore.className = 'px-2 py-1 rounded-lg text-[11px] font-medium text-slate-500 dark:text-slate-400';
+        }
+      }
+      renderAll();
+    }
+
+    function toggleMainlineCheck(sectorId, idx) {
+      const sec = appState.data.sectors.find(s => s.id === sectorId);
+      if (!sec) return;
+      const currentEval = evaluateMainlineSector(sec);
+      const nextChecks = currentEval.criteria.map(c => c.checked);
+      nextChecks[idx] = !nextChecks[idx];
+      sec.manualChecks = nextChecks;
+      renderAll();
+    }
+
+    function toggleTheme() {
+      document.documentElement.classList.toggle('dark');
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      const txt = document.getElementById('toastText');
+      if (!box || !txt) return;
+      txt.textContent = msg;
+      box.classList.remove('opacity-0');
+      box.classList.add('opacity-100');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        box.classList.remove('opacity-100');
+        box.classList.add('opacity-0');
+      }, 2400);
+    }
+
+    function copyTextFallback(text, successMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg || '已复制到剪贴板');
+      } catch (e) {
+        showToast('复制失败，请手动长按复制');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function copyMainlineStockCodes() {
+      const list = window.__currentMainlineCodes || [];
+      if (list.length === 0) {
+        showToast('当前暂无真主线叠加选股标的');
+        return;
+      }
+      copyTextFallback(list.join('\n'), `已复制 ${list.length} 只真主线标的`);
+    }
+
+    // ==================== 弹窗业务：个股全字段核验明细 ====================
+    function openStockDetail(code) {
+      const stock = appState.data.stocks.find(s => s.code === code);
+      if (!stock) return;
+      const s1 = evaluateScreen1(stock);
+      const s2 = evaluateScreen2(stock);
+      const m = s2.merged;
+
+      const html = `
+        <div class="space-y-3">
+          <div class="flex items-start justify-between">
+            <div>
+              <div class="flex items-center gap-2">
+                <h3 class="text-base font-bold">${stock.name}</h3>
+                <span class="text-xs font-mono text-slate-400">${stock.code}</span>
+                <span class="text-[11px] px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800">${stock.sector}</span>
+              </div>
+              <p class="text-xs text-slate-400 mt-0.5">所属板块与双模型全维度量化核验报告</p>
+            </div>
+            <button onclick="closeModal('stockDetailModal')" class="text-xs text-slate-400 px-2 py-1">关闭</button>
+          </div>
+
+          ${stock.underInvestigation ? `
+            <div class="p-3 rounded-xl bg-red-500/15 border border-red-500/40 text-xs text-red-500 font-semibold">
+              🚨 风控一票否决：${stock.investigationReason || '该股存在立案调查风险，已强制剔除。'}
+            </div>
+          ` : ''}
+
+          <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200/70 dark:border-slate-800 space-y-1.5">
+            <div class="flex items-center justify-between text-xs font-bold">
+              <span>一、选股1（单日精选）6项核验</span>
+              <span class="${s1.passed ? 'text-red-500' : 'text-slate-400'}">${s1.passed ? '✓ 全部达标' : '✕ 未达标'}</span>
+            </div>
+            ${s1.checks.map(c => `
+              <div class="flex items-center justify-between text-[11px] py-0.5">
+                <span class="text-slate-500 dark:text-slate-400">${c.label}</span>
+                <span class="font-mono font-bold ${c.pass ? 'text-red-500' : 'text-slate-400'}">${c.val} ${c.pass ? '✓' : '✕'}</span>
+              </div>
+            `).join('')}
+          </div>
+
+          <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200/70 dark:border-slate-800 space-y-1.5">
+            <div class="flex items-center justify-between text-xs font-bold">
+              <span>二、选股2（D1~D2两日合并）6项核验</span>
+              <span class="${s2.passed ? 'text-amber-500' : 'text-slate-400'}">${s2.passed ? '✓ 全部达标' : '✕ 未达标'}</span>
+            </div>
+            ${s2.checks.map(c => `
+              <div class="flex items-center justify-between text-[11px] py-0.5">
+                <span class="text-slate-500 dark:text-slate-400">${c.label}</span>
+                <span class="font-mono font-bold ${c.pass ? 'text-amber-500' : 'text-slate-400'}">${c.val} ${c.pass ? '✓' : '✕'}</span>
+              </div>
+            `).join('')}
+          </div>
+
+          <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200/70 dark:border-slate-800 space-y-2">
+            <div class="text-xs font-bold">三、D1~D2 合并字段完整计算结果</div>
+            ${renderMergeCandleSvg(stock, m)}
+            <div class="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px] font-mono">
+              <div class="flex justify-between"><span class="text-slate-400 font-sans">时间:</span><span>${m.timeRange}</span></div>
+              <div class="flex justify-between"><span class="text-slate-400 font-sans">阴阳属性:</span><span class="${m.isYang ? 'text-red-500' : 'text-emerald-500'} font-bold">${m.candleType}</span></div>
+              <div class="flex justify-between"><span class="text-slate-400 font-sans">开盘价 O:</span><span>${m.O.toFixed(2)}</span></div>
+              <div class="flex justify-between"><span class="text-slate-400 font-sans">收盘价 C:</span><span>${m.C.toFixed(2)}</span></div>
+              <div class="flex justify-between"><span class="text-slate-400 font-sans">最高价 H:</span><span>${m.H.toFixed(2)}</span></div>
+              <div class="flex justify-between"><span class="text-slate-400 font-sans">最低价 L:</span><span>${m.L.toFixed(2)}</span></div>
+              <div class="flex justify-between"><span class="text-slate-400 font-sans">成交量 V:</span><span>${m.V.toFixed(2)}</span></div>
+              <div class="flex justify-between"><span class="text-slate-400 font-sans">成交额 A:</span><span>${m.A.toFixed(2)}亿元</span></div>
+              <div class="flex justify-between"><span class="text-slate-400 font-sans">合并换手:</span><span>${m.mergedTurnover.toFixed(2)}%</span></div>
+              <div class="flex justify-between"><span class="text-slate-400 font-sans">合并涨跌幅:</span><span class="${m.mergedPct >= 0 ? 'text-red-500' : 'text-emerald-500'}">${m.mergedPct}%</span></div>
+              <div class="flex justify-between"><span class="text-slate-400 font-sans">合并振幅:</span><span>${m.amplitude.toFixed(2)}%</span></div>
+              <div class="flex justify-between"><span class="text-slate-400 font-sans">实体(C-O):</span><span>${m.body.toFixed(2)}</span></div>
+              <div class="flex justify-between"><span class="text-slate-400 font-sans">上影线:</span><span>${m.upperShadow.toFixed(2)}</span></div>
+              <div class="flex justify-between"><span class="text-slate-400 font-sans">下影线:</span><span>${m.lowerShadow.toFixed(2)}</span></div>
+            </div>
+          </div>
+        </div>
+      `;
+      setElHtml('stockDetailContent', html);
+      openModal('stockDetailModal');
+    }
+
+    function openIndexAdjustModal() {
+      const inp = document.getElementById('indexPctInput');
+      if (inp) inp.value = appState.data.indexChange;
+      openModal('indexAdjustModal');
+    }
+
+    function applyIndexPct() {
+      const inp = document.getElementById('indexPctInput');
+      const val = inp ? parseFloat(inp.value) : NaN;
+      if (isNaN(val)) return;
+      appState.data.indexChange = val;
+      closeModal('indexAdjustModal');
+      renderAll();
+      showToast(`大盘基准涨幅已调整为 ${val >= 0 ? '+' : ''}${val.toFixed(2)}%`);
+    }
+
+    function quickSetIndex(val) {
+      const inp = document.getElementById('indexPctInput');
+      if (inp) inp.value = val;
+      applyIndexPct();
+    }
+
+    function openCatalystModal(sectorId) {
+      const sec = appState.data.sectors.find(s => s.id === sectorId);
+      if (!sec) return;
+      appState.editingSectorId = sectorId;
+      setElText('catalystModalTitle', `编辑【${sec.name}】催化逻辑`);
+      const cb = document.getElementById('catalystHasCheckbox');
+      const ta = document.getElementById('catalystNoteInput');
+      if (cb) cb.checked = Boolean(sec.catalyst && sec.catalyst.trim().length > 0);
+      if (ta) ta.value = sec.catalyst || '';
+      openModal('catalystModal');
+    }
+
+    function saveCatalystEdit() {
+      const sec = appState.data.sectors.find(s => s.id === appState.editingSectorId);
+      if (!sec) return;
+      const cb = document.getElementById('catalystHasCheckbox');
+      const ta = document.getElementById('catalystNoteInput');
+      const checked = cb ? cb.checked : false;
+      const note = ta ? ta.value.trim() : '';
+      sec.catalyst = checked ? (note || '人工确认存在明确政策/订单/业绩催化') : '';
+      closeModal('catalystModal');
+      renderAll();
+      showToast(`已更新【${sec.name}】催化逻辑与得分`);
+    }
+
+    function openDataModal() {
+      openModal('dataCenterModal');
+    }
+
+    // ==================== 数据中心：自动拉取远程 market_data.json + 本地导入 + 离线兜底 ====================
+    async function loadRealMarketData(isManual = false) {
+      const icon = document.getElementById('refreshIcon');
+      if (icon) icon.classList.add('animate-spin');
+
+      try {
+        const res = await fetch(`./market_data.json?t=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const rawJson = await res.json();
+        if (!rawJson || (!Array.isArray(rawJson.stocks) && !Array.isArray(rawJson.sectors))) {
+          throw new Error('JSON 结构缺少 stocks 或 sectors');
+        }
+
+        appState.data = normalizeMarketPayload(rawJson);
+        appState.dataMode = 'online';
+        renderAll();
+        if (isManual) {
+          showToast(`已刷新远程数据（${appState.data.updateTime}）`);
+        }
+      } catch (err) {
+        console.warn('远程 market_data.json 拉取失败，启用内置离线演示数据兜底：', err.message);
+        if (appState.dataMode !== 'local') {
+          appState.data = normalizeMarketPayload(DEFAULT_MARKET_DATA);
+          appState.dataMode = 'fallback';
+          renderAll();
+        }
+        if (isManual) {
+          showToast('未检测到远程 market_data.json，当前为离线演示兜底模式');
+        }
+      } finally {
+        if (icon) {
+          setTimeout(() => icon.classList.remove('animate-spin'), 350);
+        }
+      }
+    }
+
+    function triggerLocalJsonUpload() {
+      const input = document.getElementById('localJsonFileInput');
+      if (input) {
+        input.value = '';
+        input.click();
+      }
+    }
+
+    function handleLocalJsonFile(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          const payload = Array.isArray(parsed)
+            ? { updateTime: file.name, indexChange: appState.data.indexChange, stocks: parsed, sectors: appState.data.sectors }
+            : parsed;
+          appState.data = normalizeMarketPayload(payload);
+          appState.dataMode = 'local';
+          renderAll();
+          showToast(`已导入本地文件 ${file.name}（${appState.data.stocks.length}只）`);
+        } catch (err) {
+          showToast('本地 JSON 文件解析失败，请检查文件格式');
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+    }
+
+    function resetToDefaultDataset() {
+      appState.data = normalizeMarketPayload(DEFAULT_MARKET_DATA);
+      appState.dataMode = 'fallback';
+      renderAll();
+      closeModal('dataCenterModal');
+      showToast('已恢复内置离线演示数据（兜底模式）');
+    }
+
+    function addCustomStock() {
+      const code = (document.getElementById('addCode')?.value || '').trim() || String(Math.floor(300100 + Math.random() * 800));
+      const name = (document.getElementById('addName')?.value || '').trim() || '自定义标的';
+      const sector = document.getElementById('addSector')?.value || '低空经济';
+      const pctChange = parseFloat(document.getElementById('addPct')?.value) || 0;
+      const volumeRatio = parseFloat(document.getElementById('addVolRatio')?.value) || 1;
+      const turnover = parseFloat(document.getElementById('addTurnover')?.value) || 5;
+      const floatCap = parseFloat(document.getElementById('addMcap')?.value) || 100;
+      const d1Pct = parseFloat(document.getElementById('addD1Pct')?.value) || 0;
+      const d1Turnover = parseFloat(document.getElementById('addD1Turnover')?.value) || 5;
+      const hasLimitUp20d = Boolean(document.getElementById('addHasLimitUp')?.checked);
+      const underInvestigation = Boolean(document.getElementById('addInvestigation')?.checked);
+
+      const baseP = 20.0;
+      const d1Close = +(baseP * (1 + d1Pct / 100)).toFixed(2);
+      const d2Close = +(d1Close * (1 + pctChange / 100)).toFixed(2);
+
+      const newStock = {
+        code, name, sector,
+        floatCap, volumeRatio,
+        hasLimitUp20d,
+        limitUpCount20d: hasLimitUp20d ? 1 : 0,
+        lastLimitUpDate: hasLimitUp20d ? '5日前' : '无',
+        underInvestigation,
+        investigationReason: underInvestigation ? '手动标记立案调查风险' : '',
+        prevClose: baseP,
+        prevOpen: baseP,
+        pctChange: +(((d2Close - d1Close) / d1Close) * 100).toFixed(2),
+        d1: {
+          date: '昨日(D1)',
+          o: baseP,
+          h: +(Math.max(baseP, d1Close) * 1.01).toFixed(2),
+          l: +(Math.min(baseP, d1Close) * 0.99).toFixed(2),
+          c: d1Close,
+          v: 30.0,
+          a: 6.0,
+          turnover: d1Turnover
+        },
+        d2: {
+          date: '今日(D2)',
+          o: d1Close,
+          h: +(Math.max(d1Close, d2Close) * 1.012).toFixed(2),
+          l: +(Math.min(d1Close, d2Close) * 0.992).toFixed(2),
+          c: d2Close,
+          v: +(30.0 * volumeRatio).toFixed(1),
+          a: +(6.0 * volumeRatio).toFixed(2),
+          turnover
+        }
+      };
+
+      appState.data.stocks = [newStock, ...appState.data.stocks.filter(s => s.code !== code)];
+      renderAll();
+      closeModal('dataCenterModal');
+      showToast(`已将 ${name}(${code}) 加入量化选股引擎`);
+    }
+
+    function exportCurrentJson() {
+      const exportObj = {
+        updateTime: appState.data.updateTime,
+        indexChange: appState.data.indexChange,
+        stocks: appState.data.stocks,
+        sectors: appState.data.sectors
+      };
+      const jsonStr = JSON.stringify(exportObj, null, 2);
+      const ta = document.getElementById('importTextarea');
+      if (ta) ta.value = jsonStr;
+      copyTextFallback(jsonStr, '已导出标准 market_data.json 至文本框并复制');
+    }
+
+    function importCustomData() {
+      const ta = document.getElementById('importTextarea');
+      const raw = ta ? ta.value.trim() : '';
+      if (!raw) {
+        showToast('请先粘贴 JSON 或 CSV 行情数据');
+        return;
+      }
+      try {
+        if (raw.startsWith('{') || raw.startsWith('[')) {
+          const parsed = JSON.parse(raw);
+          const payload = Array.isArray(parsed)
+            ? { updateTime: '手动粘贴JSON', indexChange: appState.data.indexChange, stocks: parsed, sectors: appState.data.sectors }
+            : parsed;
+          appState.data = normalizeMarketPayload(payload);
+          appState.dataMode = 'local';
+        } else {
+          const lines = raw.split(/\r?\n/).filter(l => l.trim());
+          const imported = lines.map(line => {
+            const cols = line.split(/[,，\t]+/).map(c => c.trim());
+            const pct = parseFloat(cols[3]) || 0;
+            const vr = parseFloat(cols[4]) || 1.2;
+            const to = parseFloat(cols[5]) || 6.0;
+            const d1c = 10.05;
+            const d2c = +(d1c * (1 + pct / 100)).toFixed(2);
+            return {
+              code: cols[0] || '000001',
+              name: cols[1] || '导入股票',
+              sector: cols[2] || '低空经济',
+              floatCap: parseFloat(cols[6]) || 100,
+              volumeRatio: vr,
+              hasLimitUp20d: cols[7] === '1',
+              underInvestigation: cols[8] === '1',
+              prevClose: 10.0,
+              prevOpen: 10.0,
+              d1: { date: '昨日', o: 10.0, h: 10.2, l: 9.9, c: d1c, v: 20, a: 2.0, turnover: 6.5 },
+              d2: { date: '今日', o: d1c, h: +(d2c * 1.01).toFixed(2), l: 10.0, c: d2c, v: 35, a: 3.6, turnover: to }
+            };
+          });
+          appState.data = normalizeMarketPayload({
+            updateTime: 'CSV批量导入',
+            indexChange: appState.data.indexChange,
+            stocks: imported,
+            sectors: appState.data.sectors
+          });
+          appState.dataMode = 'local';
+        }
+        renderAll();
+        closeModal('dataCenterModal');
+        showToast(`成功导入 ${appState.data.stocks.length} 只股票并完成重算`);
+      } catch (e) {
+        showToast('数据格式解析失败，请检查 JSON/CSV 语法');
+      }
+    }
+
+    // ==================== 初始化启动：优先拉取远程 market_data.json，失败自动兜底 ====================
+    window.addEventListener('DOMContentLoaded', () => {
+      renderAll();
+      loadRealMarketData(false);
+    });
+  </script>
+</body>
+</html>
