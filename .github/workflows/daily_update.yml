@@ -15,8 +15,8 @@
 "build": {
 "runs-on": "ubuntu-latest",
 "steps": [
-{ "uses": "actions/checkout@v4" },
-{ "run": "pip install akshare pandas requests" },
+{ "uses": "actions/checkout@v5" },
+{ "run": "pip install --upgrade akshare pandas requests" },
 { "run": "TZ=Asia/Shanghai python3 fetch_ashare.py" },
 { "run": "git config user.name bot && git config user.email bot@users.noreply.github.com && git add market_data.json && (git diff --staged --quiet || (git commit -m update && git push))" }
 ]
