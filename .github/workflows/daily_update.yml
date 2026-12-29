@@ -1,4 +1,4 @@
-name: Daily A-Share Market Data Update
+name: Update Data
 
 on:
 workflow_dispatch:
@@ -11,19 +11,10 @@ permissions:
 contents: write
 
 jobs:
-update-data:
+build:
 runs-on: ubuntu-latest
-env:
-TZ: Asia/Shanghai
 steps:
 - uses: actions/checkout@v4
-- uses: actions/setup-python@v5
-with:
-python-version: "3.11"
 - run: pip install akshare pandas requests
-- run: python fetch_ashare.py
-- run: |
-git config user.name "github-actions[bot]"
-git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-git add market_data.json
-git diff --staged --quiet || (git commit -m "chore: update market_data.json" && git push)
+- run: TZ=Asia/Shanghai python3 fetch_ashare.py
+- run: 'git config user.name "bot" && git config user.email "bot@users.noreply.github.com" && git add market_data.json && (git diff --staged --quiet || (git commit -m "update" && git push))'
