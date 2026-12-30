@@ -1,5 +1,5 @@
 {
-  "updateTime": "2026-12-30 22:45:30",
+  "updateTime": "2026-12-30 23:36:15",
   "indexChange": 0.59,
   "shIndex": 3583.57,
   "cybIndex": 2195.34,
@@ -1910,40 +1910,6 @@
       }
     },
     {
-      "code": "601677",
-      "name": "明泰铝业",
-      "sector": "有色金属",
-      "floatCap": 171.57,
-      "volumeRatio": 2.18,
-      "hasLimitUp20d": false,
-      "limitUpCount20d": 0,
-      "lastLimitUpDate": "无",
-      "underInvestigation": false,
-      "investigationReason": "",
-      "prevClose": 13.51,
-      "prevOpen": 13.61,
-      "d1": {
-        "date": "2026-12-29",
-        "o": 13.56,
-        "h": 13.62,
-        "l": 13.3,
-        "c": 13.4,
-        "v": 762.9,
-        "a": 1.02,
-        "turnover": 0.61
-      },
-      "d2": {
-        "date": "2026-12-30",
-        "o": 13.38,
-        "h": 13.94,
-        "l": 13.36,
-        "c": 13.8,
-        "v": 1867.21,
-        "a": 2.56,
-        "turnover": 1.5
-      }
-    },
-    {
       "code": "600073",
       "name": "光明肉业",
       "sector": "沪深主板活跃股",
@@ -1975,6 +1941,40 @@
         "v": 4746.4,
         "a": 2.56,
         "turnover": 5.06
+      }
+    },
+    {
+      "code": "601677",
+      "name": "明泰铝业",
+      "sector": "有色金属",
+      "floatCap": 171.57,
+      "volumeRatio": 2.18,
+      "hasLimitUp20d": false,
+      "limitUpCount20d": 0,
+      "lastLimitUpDate": "无",
+      "underInvestigation": false,
+      "investigationReason": "",
+      "prevClose": 13.51,
+      "prevOpen": 13.61,
+      "d1": {
+        "date": "2026-12-29",
+        "o": 13.56,
+        "h": 13.62,
+        "l": 13.3,
+        "c": 13.4,
+        "v": 762.9,
+        "a": 1.02,
+        "turnover": 0.61
+      },
+      "d2": {
+        "date": "2026-12-30",
+        "o": 13.38,
+        "h": 13.94,
+        "l": 13.36,
+        "c": 13.8,
+        "v": 1867.21,
+        "a": 2.56,
+        "turnover": 1.5
       }
     },
     {
@@ -2320,7 +2320,7 @@
     {
       "code": "002183",
       "name": "怡 亚 通",
-      "sector": "交通运输",
+      "sector": "沪深主板活跃股",
       "floatCap": 83.1,
       "volumeRatio": 2.33,
       "hasLimitUp20d": false,
@@ -2524,7 +2524,7 @@
     {
       "code": "600787",
       "name": "中储股份",
-      "sector": "交通运输",
+      "sector": "沪深主板活跃股",
       "floatCap": 97.44,
       "volumeRatio": 3.36,
       "hasLimitUp20d": false,
@@ -3157,7 +3157,7 @@
       "id": "sec_1",
       "name": "船舶制造",
       "avgChange": 2.19,
-      "upRatio": 62.5,
+      "upRatio": 48.0,
       "limitUpCount": 0,
       "maxBoard": 0,
       "mainInflow": 4.93,
@@ -3175,7 +3175,7 @@
       "id": "sec_27",
       "name": "酿酒行业",
       "avgChange": 1.95,
-      "upRatio": 54.5,
+      "upRatio": 48.0,
       "limitUpCount": 0,
       "maxBoard": 0,
       "mainInflow": 18.71,
@@ -3283,9 +3283,9 @@
       "id": "sec_42",
       "name": "物资外贸",
       "avgChange": 0.68,
-      "upRatio": 52.4,
-      "limitUpCount": 2,
-      "maxBoard": 2,
+      "upRatio": 48.0,
+      "limitUpCount": 0,
+      "maxBoard": 0,
       "mainInflow": 3.96,
       "volExpandRatio": 20.0,
       "catalyst": "",
@@ -3301,7 +3301,7 @@
       "id": "sec_23",
       "name": "交通运输",
       "avgChange": 0.6,
-      "upRatio": 48.3,
+      "upRatio": 48.0,
       "limitUpCount": 0,
       "maxBoard": 0,
       "mainInflow": 21.61,
@@ -3310,7 +3310,7 @@
       "mainlineChecks": {
         "earlySupport": false,
         "limitUpLadder": false,
-        "coreLeader": true,
+        "coreLeader": false,
         "top20Turnover": false,
         "notClimax": true
       }
