@@ -1,5 +1,5 @@
 {
-  "updateTime": "2026-12-30 17:47:38",
+  "updateTime": "2026-12-30 22:23:05",
   "indexChange": 0.59,
   "shIndex": 3583.57,
   "cybIndex": 2195.34,
@@ -1910,40 +1910,6 @@
       }
     },
     {
-      "code": "600073",
-      "name": "光明肉业",
-      "sector": "沪深主板活跃股",
-      "floatCap": 50.36,
-      "volumeRatio": 2.7,
-      "hasLimitUp20d": false,
-      "limitUpCount20d": 0,
-      "lastLimitUpDate": "无",
-      "underInvestigation": false,
-      "investigationReason": "",
-      "prevClose": 5.06,
-      "prevOpen": 5.08,
-      "d1": {
-        "date": "2026-12-29",
-        "o": 5.05,
-        "h": 5.31,
-        "l": 4.96,
-        "c": 5.27,
-        "v": 1821.17,
-        "a": 0.96,
-        "turnover": 1.94
-      },
-      "d2": {
-        "date": "2026-12-30",
-        "o": 5.4,
-        "h": 5.55,
-        "l": 5.23,
-        "c": 5.37,
-        "v": 4746.4,
-        "a": 2.56,
-        "turnover": 5.06
-      }
-    },
-    {
       "code": "601677",
       "name": "明泰铝业",
       "sector": "有色金属",
@@ -1975,6 +1941,40 @@
         "v": 1867.21,
         "a": 2.56,
         "turnover": 1.5
+      }
+    },
+    {
+      "code": "600073",
+      "name": "光明肉业",
+      "sector": "沪深主板活跃股",
+      "floatCap": 50.36,
+      "volumeRatio": 2.7,
+      "hasLimitUp20d": false,
+      "limitUpCount20d": 0,
+      "lastLimitUpDate": "无",
+      "underInvestigation": false,
+      "investigationReason": "",
+      "prevClose": 5.06,
+      "prevOpen": 5.08,
+      "d1": {
+        "date": "2026-12-29",
+        "o": 5.05,
+        "h": 5.31,
+        "l": 4.96,
+        "c": 5.27,
+        "v": 1821.17,
+        "a": 0.96,
+        "turnover": 1.94
+      },
+      "d2": {
+        "date": "2026-12-30",
+        "o": 5.4,
+        "h": 5.55,
+        "l": 5.23,
+        "c": 5.37,
+        "v": 4746.4,
+        "a": 2.56,
+        "turnover": 5.06
       }
     },
     {
@@ -2284,37 +2284,37 @@
       }
     },
     {
-      "code": "688538",
-      "name": "和辉光电-U",
-      "sector": "沪深主板活跃股",
-      "floatCap": 88.01,
-      "volumeRatio": 1.67,
+      "code": "002183",
+      "name": "怡 亚 通",
+      "sector": "交通运输",
+      "floatCap": 83.1,
+      "volumeRatio": 2.33,
       "hasLimitUp20d": false,
       "limitUpCount20d": 0,
       "lastLimitUpDate": "无",
       "underInvestigation": false,
       "investigationReason": "",
-      "prevClose": 1.65,
-      "prevOpen": 1.62,
+      "prevClose": 3.21,
+      "prevOpen": 3.25,
       "d1": {
         "date": "2026-12-29",
-        "o": 1.64,
-        "h": 1.65,
-        "l": 1.54,
-        "c": 1.55,
-        "v": 1106239.18,
-        "a": 171.47,
-        "turnover": 1.92
+        "o": 3.22,
+        "h": 3.25,
+        "l": 3.17,
+        "c": 3.23,
+        "v": 2404.94,
+        "a": 0.78,
+        "turnover": 0.93
       },
       "d2": {
         "date": "2026-12-30",
-        "o": 1.53,
-        "h": 1.55,
-        "l": 1.47,
-        "c": 1.53,
-        "v": 1260993.4,
+        "o": 3.3,
+        "h": 3.45,
+        "l": 3.18,
+        "c": 3.2,
+        "v": 5835.42,
         "a": 1.92,
-        "turnover": 2.19
+        "turnover": 2.25
       }
     },
     {
@@ -2352,37 +2352,37 @@
       }
     },
     {
-      "code": "002183",
-      "name": "怡 亚 通",
-      "sector": "交通运输",
-      "floatCap": 83.1,
-      "volumeRatio": 2.33,
+      "code": "688538",
+      "name": "和辉光电-U",
+      "sector": "沪深主板活跃股",
+      "floatCap": 88.01,
+      "volumeRatio": 1.67,
       "hasLimitUp20d": false,
       "limitUpCount20d": 0,
       "lastLimitUpDate": "无",
       "underInvestigation": false,
       "investigationReason": "",
-      "prevClose": 3.21,
-      "prevOpen": 3.25,
+      "prevClose": 1.65,
+      "prevOpen": 1.62,
       "d1": {
         "date": "2026-12-29",
-        "o": 3.22,
-        "h": 3.25,
-        "l": 3.17,
-        "c": 3.23,
-        "v": 2404.94,
-        "a": 0.78,
-        "turnover": 0.93
+        "o": 1.64,
+        "h": 1.65,
+        "l": 1.54,
+        "c": 1.55,
+        "v": 1106239.18,
+        "a": 171.47,
+        "turnover": 1.92
       },
       "d2": {
         "date": "2026-12-30",
-        "o": 3.3,
-        "h": 3.45,
-        "l": 3.18,
-        "c": 3.2,
-        "v": 5835.42,
+        "o": 1.53,
+        "h": 1.55,
+        "l": 1.47,
+        "c": 1.53,
+        "v": 1260993.4,
         "a": 1.92,
-        "turnover": 2.25
+        "turnover": 2.19
       }
     },
     {
