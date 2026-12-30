@@ -3,7 +3,7 @@ import re
 import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import datetime, timedelta
+from datetime import datetime
 import requests
 import pandas as pd
 
@@ -119,7 +119,7 @@ def _fetch_tx_batch(batch_codes: list) -> list:
     """请求单个批次的腾讯实时行情快照"""
     url = f"https://qt.gtimg.cn/q={','.join(batch_codes)}"
     rows = []
-    for attempt in range(2):
+    for _ in range(2):
         try:
             resp = requests.get(url, headers=HEADERS, timeout=10)
             resp.encoding = "gbk"
@@ -134,15 +134,18 @@ def _fetch_tx_batch(batch_codes: list) -> list:
                 price = safe_float(parts[3])
                 if not code or price <= 0:
                     continue
+                open_p = safe_float(parts[5], price) or price
+                high_p = safe_float(parts[33], price) or price
+                low_p = safe_float(parts[34], price) or price
                 rows.append({
                     "代码": code,
                     "名称": name,
                     "最新价": price,
-                    "昨收": safe_float(parts[4]),
-                    "今开": safe_float(parts[5]),
+                    "昨收": safe_float(parts[4], price),
+                    "今开": open_p,
                     "涨跌幅_num": safe_float(parts[32]),
-                    "最高": safe_float(parts[33]),
-                    "最低": safe_float(parts[34]),
+                    "最高": high_p,
+                    "最低": low_p,
                     "成交量_手": safe_float(parts[36]),
                     "成交额_num": safe_float(parts[37]) * 1e4,  # 万元 -> 元
                     "换手率_num": safe_float(parts[38]),
@@ -190,7 +193,7 @@ def fetch_25d_kline_tencent(code: str) -> pd.DataFrame:
             payload = resp.json()
             stock_node = payload.get("data", {}).get(p_code, {})
             k_list = stock_node.get("qfqday") or stock_node.get("day") or []
-            if len(k_list) < 4:
+            if len(k_list) < 3:
                 return pd.DataFrame()
 
             records = []
@@ -204,7 +207,7 @@ def fetch_25d_kline_tencent(code: str) -> pd.DataFrame:
                 l_p = safe_float(item[4])
                 vol_hands = safe_float(item[5])
                 records.append({
-                    "日期": str(item[0]),
+                    "日期": str(item[0])[:10],
                     "开盘": o_p,
                     "收盘": c_p,
                     "最高": h_p,
@@ -214,7 +217,7 @@ def fetch_25d_kline_tencent(code: str) -> pd.DataFrame:
                 })
 
             df = pd.DataFrame(records)
-            if len(df) < 4:
+            if len(df) < 3:
                 return pd.DataFrame()
             df["涨跌幅"] = df["收盘"].pct_change().fillna(0.0) * 100.0
             return df
@@ -244,8 +247,7 @@ def fetch_investigation_codes() -> dict:
 
 def build_sectors_and_mapping(spot_df: pd.DataFrame, index_change: float, top20_red_codes: set) -> tuple:
     """
-    统计热门板块 6维得分与 5项主线清单，并建立 个股代码->板块 映射表：
-    优先使用新浪行业板块接口；若海外节点不可达则基于全市场成交额/涨停分布自动聚合热点。
+    统计热门板块 6维得分与 5项主线清单，并建立 个股代码->板块 映射表
     """
     sectors_payload = []
     stock_to_sector = {}
@@ -332,7 +334,6 @@ def build_sectors_and_mapping(spot_df: pd.DataFrame, index_change: float, top20_
         except Exception as exc:
             print(f"[提示] 新浪行业板块接口跳过: {exc}")
 
-    # 若板块接口完全不可用，按股票代码板块属性构建基础分组兜底，保证 JSON 结构完整
     if not sectors_payload:
         groups = [
             ("沪深主板活跃股", spot_df[spot_df["代码"].str.startswith(("60", "00"))]),
@@ -374,7 +375,8 @@ def build_sectors_and_mapping(spot_df: pd.DataFrame, index_change: float, top20_
 
 def build_market_data():
     """主入口：采集全市场行情、计算选股1与选股2指标并输出 market_data.json"""
-    print("1/4 正在获取大盘基准与风险公告名单...")
+    today_str = datetime.now().strftime("%Y-%m-%d")
+    print(f"1/4 正在获取大盘基准与风险公告名单（当前日期：{today_str}）...")
     bench = fetch_benchmark_indices()
     risk_map = fetch_investigation_codes()
 
@@ -393,7 +395,6 @@ def build_market_data():
     )
 
     print("4/4 正在筛选候选股票并拉取近25日K线合并字段...")
-    # 筛选进入选股1或选股2初步条件的股票池（流通市值 50~300亿，非ST，量比>1）
     candidates = spot_df[
         (spot_df["流通市值_亿"] >= 50.0)
         & (spot_df["流通市值_亿"] <= 300.0)
@@ -405,30 +406,39 @@ def build_market_data():
         )
     ].sort_values(by="成交额_num", ascending=False).head(120).copy()
 
-    print(f"    -> 初筛候选池共 {len(candidates)} 只，正在多线程拉取日线计算...")
+    print(f"    -> 初筛候选池共 {len(candidates)} 只，正在多线程拉取日线并同步实时快照...")
     stocks_payload = []
 
     def process_one_stock(row_dict: dict):
         code = str(row_dict["代码"]).strip()
         name = str(row_dict["名称"]).strip()
         hist = fetch_25d_kline_tencent(code)
-        if hist is None or len(hist) < 4:
+        if hist is None or len(hist) < 3:
             return None
 
-        prev_row = hist.iloc[-3]
-        d1_row = hist.iloc[-2]
-        d2_row = hist.iloc[-1]
+        last_k_date = str(hist.iloc[-1]["日期"])[:10]
+        # 若日线接口已包含当日K线，则昨日为 -2、前日为 -3；若盘中尚未生成当日K线柱，则昨日为 -1、前日为 -2
+        if last_k_date == today_str:
+            if len(hist) < 4:
+                return None
+            prev_row = hist.iloc[-3]
+            d1_row = hist.iloc[-2]
+            recent_20 = hist.tail(20)
+        else:
+            prev_row = hist.iloc[-2]
+            d1_row = hist.iloc[-1]
+            # 补充今日实时涨跌幅参与近20日涨停判定
+            today_virtual = pd.DataFrame([{"日期": today_str, "涨跌幅": safe_float(row_dict["涨跌幅_num"])}])
+            recent_20 = pd.concat([hist.tail(19)[["日期", "涨跌幅"]], today_virtual], ignore_index=True)
 
         vol_ratio = safe_float(row_dict["量比_num"])
         float_cap = safe_float(row_dict["流通市值_亿"])
         d2_turnover = safe_float(row_dict["换手率_num"])
 
-        # 按同口径流通股本根据成交量比例反推 D1 换手率
         d1_vol = safe_float(d1_row["成交量_手"])
-        d2_vol = safe_float(d2_row["成交量_手"])
+        d2_vol = safe_float(row_dict["成交量_手"])
         d1_turnover = round(d2_turnover * (d1_vol / d2_vol), 2) if (d2_vol > 0 and d2_turnover > 0) else d2_turnover
 
-        recent_20 = hist.tail(20)
         limit_th = get_limit_up_threshold(code)
         limit_days = recent_20[recent_20["涨跌幅"].apply(safe_float) >= limit_th]
         has_limit_up_20d = len(limit_days) > 0
@@ -458,12 +468,13 @@ def build_market_data():
                 "a": round(safe_float(d1_row["成交额_亿"]), 2),
                 "turnover": round(d1_turnover, 2),
             },
+            # D2 始终使用实时快照（今开/最高/最低/最新价），确保盘中10:35与14:35运行数据为最新价
             "d2": {
-                "date": str(d2_row["日期"]),
-                "o": round(safe_float(d2_row["开盘"]), 2),
-                "h": round(safe_float(d2_row["最高"]), 2),
-                "l": round(safe_float(d2_row["最低"]), 2),
-                "c": round(safe_float(d2_row["收盘"]), 2),
+                "date": today_str,
+                "o": round(safe_float(row_dict["今开"]), 2),
+                "h": round(safe_float(row_dict["最高"]), 2),
+                "l": round(safe_float(row_dict["最低"]), 2),
+                "c": round(safe_float(row_dict["最新价"]), 2),
                 "v": round(d2_vol / 100.0, 2),
                 "a": round(safe_float(row_dict["成交额_num"]) / 1e8, 2),
                 "turnover": round(d2_turnover, 2),
