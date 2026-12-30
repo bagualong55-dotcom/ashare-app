@@ -1,5 +1,5 @@
 {
-  "updateTime": "2026-12-30 22:40:14",
+  "updateTime": "2026-12-30 22:45:30",
   "indexChange": 0.59,
   "shIndex": 3583.57,
   "cybIndex": 2195.34,
@@ -2454,40 +2454,6 @@
       }
     },
     {
-      "code": "600621",
-      "name": "华鑫股份",
-      "sector": "沪深主板活跃股",
-      "floatCap": 118.08,
-      "volumeRatio": 1.61,
-      "hasLimitUp20d": false,
-      "limitUpCount20d": 0,
-      "lastLimitUpDate": "无",
-      "underInvestigation": false,
-      "investigationReason": "",
-      "prevClose": 11.06,
-      "prevOpen": 11.12,
-      "d1": {
-        "date": "2026-12-29",
-        "o": 11.06,
-        "h": 11.17,
-        "l": 10.9,
-        "c": 10.99,
-        "v": 1083.34,
-        "a": 1.19,
-        "turnover": 1.02
-      },
-      "d2": {
-        "date": "2026-12-30",
-        "o": 10.94,
-        "h": 11.4,
-        "l": 10.92,
-        "c": 11.13,
-        "v": 1606.38,
-        "a": 1.79,
-        "turnover": 1.51
-      }
-    },
-    {
       "code": "600456",
       "name": "宝钛股份",
       "sector": "有色金属",
@@ -2519,6 +2485,40 @@
         "v": 739.71,
         "a": 1.79,
         "turnover": 1.55
+      }
+    },
+    {
+      "code": "600621",
+      "name": "华鑫股份",
+      "sector": "沪深主板活跃股",
+      "floatCap": 118.08,
+      "volumeRatio": 1.61,
+      "hasLimitUp20d": false,
+      "limitUpCount20d": 0,
+      "lastLimitUpDate": "无",
+      "underInvestigation": false,
+      "investigationReason": "",
+      "prevClose": 11.06,
+      "prevOpen": 11.12,
+      "d1": {
+        "date": "2026-12-29",
+        "o": 11.06,
+        "h": 11.17,
+        "l": 10.9,
+        "c": 10.99,
+        "v": 1083.34,
+        "a": 1.19,
+        "turnover": 1.02
+      },
+      "d2": {
+        "date": "2026-12-30",
+        "o": 10.94,
+        "h": 11.4,
+        "l": 10.92,
+        "c": 11.13,
+        "v": 1606.38,
+        "a": 1.79,
+        "turnover": 1.51
       }
     },
     {
