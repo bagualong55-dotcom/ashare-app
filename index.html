@@ -1189,7 +1189,650 @@
         );
         setElText('marketClock', `远程数据源已同步 · 共 ${stocks.length} 只标的`);
       } else if (appState.dataMode === 'local') {
-// ... existing code ... -->
+        setElText(
+          'dataSourceBadge',
+          `本地JSON · ${updateTime}`,
+          'text-[10px] px-1.5 py-0.5 rounded-md bg-blue-500/15 text-blue-500 font-semibold truncate'
+        );
+        setElText('marketClock', `已载入本地数据 · 共 ${stocks.length} 只标的`);
+      } else {
+        setElText(
+          'dataSourceBadge',
+          '离线演示数据（兜底模式）',
+          'text-[10px] px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-500 font-semibold truncate'
+        );
+        setElText('marketClock', `交易日 · 内置仿真池 (${stocks.length}只)`);
+      }
+
+      // 2. 更新大盘基准指数栏
+      setElText('shIndexVal', shIndex.toFixed(2));
+      setElText(
+        'shIndexPct',
+        `${indexChange >= 0 ? '+' : ''}${indexChange.toFixed(2)}%`,
+        `text-[11px] font-bold font-mono ${indexChange >= 0 ? 'text-red-500' : 'text-emerald-500'}`
+      );
+      setElText('cybIndexVal', cybIndex.toFixed(2));
+      setElText(
+        'cybIndexPct',
+        `${cybChange >= 0 ? '+' : ''}${cybChange.toFixed(2)}%`,
+        `text-[11px] font-bold font-mono ${cybChange >= 0 ? 'text-red-500' : 'text-emerald-500'}`
+      );
+
+      // 3. 评估全部个股（选股1 + 选股2）
+      const enrichedStocks = stocks.map(st => {
+        const s1 = evaluateScreen1(st);
+        const s2 = evaluateScreen2(st);
+        return {
+          ...st,
+          s1,
+          s2,
+          isResonance: s1.passed && s2.passed
+        };
+      });
+
+      const s1Passed = enrichedStocks.filter(x => x.s1.passed);
+      const s2Passed = enrichedStocks.filter(x => x.s2.passed);
+      const anyPassed = enrichedStocks.filter(x => x.s1.passed || x.s2.passed);
+      const resonanceCount = enrichedStocks.filter(x => x.isResonance).length;
+
+      setElText('poolSummaryCount', `${anyPassed.length}只`);
+      setElText('resonanceSummaryCount', `共振${resonanceCount}`);
+      setElText('screen1CountBadge', `入选 ${s1Passed.length} 只`);
+      setElText('screen2CountBadge', `入选 ${s2Passed.length} 只`);
+      setElText('badge-tab1', String(s1Passed.length));
+      setElText('badge-tab2', String(s2Passed.length));
+
+      // 4. 评估全部板块（热点6维 + 主线5项）
+      const enrichedSectors = sectors.map(sec => ({
+        ...sec,
+        hot: evaluateHotSector(sec, indexChange),
+        mainline: evaluateMainlineSector(sec)
+      }));
+
+      const hotActiveCount = enrichedSectors.filter(s => s.hot.score >= 3).length;
+      const trueMainlineCount = enrichedSectors.filter(s => s.mainline.checkCount >= 4).length;
+      setElText('badge-tab3', String(hotActiveCount));
+      setElText('badge-tab4', String(trueMainlineCount));
+
+      // 5. 渲染四个业务标签页
+      renderScreen1(enrichedStocks);
+      renderScreen2(enrichedStocks);
+      renderHotTab(enrichedStocks, enrichedSectors);
+      renderMainlineTab(enrichedStocks, enrichedSectors);
+    }
+
+    // ==================== 模块 A 渲染：选股 1（单日精选） ====================
+    function renderScreen1(enrichedStocks) {
+      const list = appState.screen1Mode === 'passed'
+        ? enrichedStocks.filter(s => s.s1.passed)
+        : enrichedStocks;
+
+      if (!list.length) {
+        setElHtml('screen1List', `
+          <div class="rounded-2xl bg-white dark:bg-[#131A2A] border border-slate-200/80 dark:border-slate-800 p-6 text-center space-y-1.5">
+            <div class="text-sm font-bold text-slate-500">当前无完全满足「选股 1」的标的</div>
+            <div class="text-xs text-slate-400">可切换至「全部股票诊断」查看每只股票的具体剔除项</div>
+          </div>
+        `);
+        return;
+      }
+
+      const html = list.map(st => {
+        const pctColor = st.pctChange >= 0 ? 'text-red-500' : 'text-emerald-500';
+        const statusBadge = st.s1.passed
+          ? '<span class="px-2 py-0.5 rounded-md bg-red-500/15 text-red-500 text-[10px] font-bold">✓ 选股1入选</span>'
+          : `<span class="px-2 py-0.5 rounded-md bg-slate-200/80 dark:bg-slate-800 text-slate-500 text-[10px] font-medium">未达标 (${st.s1.failReasons.length}项)</span>`;
+
+        const resonanceBadge = st.isResonance
+          ? '<span class="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-500 text-[10px] font-bold">⚡ 双策略共振</span>'
+          : '';
+
+        const investigationAlert = st.underInvestigation
+          ? `<div class="mt-2 px-2.5 py-1.5 rounded-xl bg-red-500/15 border border-red-500/30 text-[11px] text-red-500 font-semibold">⚠️ 立案调查一票否决：${st.investigationReason || '存在立案调查记录'}</div>`
+          : '';
+
+        const failSummary = (!st.s1.passed && !st.underInvestigation)
+          ? `<div class="mt-2 text-[11px] text-slate-400 truncate">剔除原因：<span class="text-amber-500">${st.s1.failReasons.join(' · ')}</span></div>`
+          : '';
+
+        return `
+          <div onclick="openStockDetail('${st.code}')" class="tap-scale rounded-2xl bg-white dark:bg-[#131A2A] border ${st.s1.passed ? 'border-red-500/30' : 'border-slate-200/80 dark:border-slate-800'} p-3.5 shadow-xs cursor-pointer">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-[15px] font-bold">${st.name}</span>
+                  <span class="text-xs font-mono text-slate-400">${st.code}</span>
+                  <span class="text-[10px] px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium">${st.sector}</span>
+                </div>
+                <div class="flex items-center gap-1.5 mt-1 flex-wrap">
+                  ${statusBadge}
+                  ${resonanceBadge}
+                  <span class="text-[10px] text-slate-400">${st.hasLimitUp20d ? `近20日涨停: ${st.lastLimitUpDate}` : '近20日无涨停'}</span>
+                </div>
+              </div>
+              <div class="text-right shrink-0">
+                <div class="text-base font-bold font-mono ${pctColor}">${st.pctChange > 0 ? '+' : ''}${st.pctChange.toFixed(2)}%</div>
+                <div class="text-[11px] font-mono text-slate-400">现价 ${st.d2.c.toFixed(2)}</div>
+              </div>
+            </div>
+
+            <div class="mt-2.5 grid grid-cols-3 gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800/80 text-center">
+              <div class="rounded-xl bg-slate-50 dark:bg-slate-900/70 py-1.5 px-1">
+                <div class="text-[10px] text-slate-400">量比 (&gt;1)</div>
+                <div class="text-xs font-bold font-mono ${st.volumeRatio > 1 ? 'text-red-500' : 'text-slate-500'}">${st.volumeRatio.toFixed(2)}</div>
+              </div>
+              <div class="rounded-xl bg-slate-50 dark:bg-slate-900/70 py-1.5 px-1">
+                <div class="text-[10px] text-slate-400">换手 (5~10%)</div>
+                <div class="text-xs font-bold font-mono ${(st.d2.turnover >= 5 && st.d2.turnover <= 10) ? 'text-red-500' : 'text-slate-500'}">${st.d2.turnover.toFixed(2)}%</div>
+              </div>
+              <div class="rounded-xl bg-slate-50 dark:bg-slate-900/70 py-1.5 px-1">
+                <div class="text-[10px] text-slate-400">市值 (50~300亿)</div>
+                <div class="text-xs font-bold font-mono ${(st.floatCap >= 50 && st.floatCap <= 300) ? 'text-slate-800 dark:text-slate-100' : 'text-slate-500'}">${st.floatCap.toFixed(1)}亿</div>
+              </div>
+            </div>
+            ${investigationAlert}
+            ${failSummary}
+          </div>
+        `;
+      }).join('');
+
+      setElHtml('screen1List', html);
+    }
+
+    // ==================== 模块 B 渲染：选股 2（两日K线合并） ====================
+    function renderScreen2(enrichedStocks) {
+      const list = appState.screen2Mode === 'passed'
+        ? enrichedStocks.filter(s => s.s2.passed)
+        : enrichedStocks;
+
+      if (!list.length) {
+        setElHtml('screen2List', `
+          <div class="rounded-2xl bg-white dark:bg-[#131A2A] border border-slate-200/80 dark:border-slate-800 p-6 text-center space-y-1.5">
+            <div class="text-sm font-bold text-slate-500">当前无满足「选股 2 两日合并」的标的</div>
+            <div class="text-xs text-slate-400">可切换至「全部合并对比」查看 D1~D2 合并K线形态</div>
+          </div>
+        `);
+        return;
+      }
+
+      const html = list.map(st => {
+        const m = st.s2.merged;
+        const pctColor = m.mergedPct >= 0 ? 'text-red-500' : 'text-emerald-500';
+        const candleBadge = m.isYang
+          ? '<span class="px-1.5 py-0.5 rounded bg-red-500/15 text-red-500 text-[10px] font-bold">合并阳线</span>'
+          : '<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-500 text-[10px] font-bold">合并阴线</span>';
+
+        const statusBadge = st.s2.passed
+          ? '<span class="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-500 text-[10px] font-bold">✓ 选股2入选</span>'
+          : `<span class="px-2 py-0.5 rounded-md bg-slate-200/80 dark:bg-slate-800 text-slate-500 text-[10px] font-medium">未达标 (${st.s2.failReasons.length}项)</span>`;
+
+        const resonanceBadge = st.isResonance
+          ? '<span class="px-2 py-0.5 rounded-md bg-red-500/15 text-red-500 text-[10px] font-bold">⚡ 双策略共振</span>'
+          : '';
+
+        return `
+          <div onclick="openStockDetail('${st.code}')" class="tap-scale rounded-2xl bg-white dark:bg-[#131A2A] border ${st.s2.passed ? 'border-amber-500/35' : 'border-slate-200/80 dark:border-slate-800'} p-3.5 shadow-xs cursor-pointer">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-[15px] font-bold">${st.name}</span>
+                  <span class="text-xs font-mono text-slate-400">${st.code}</span>
+                  <span class="text-[10px] px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-medium">${st.sector}</span>
+                </div>
+                <div class="flex items-center gap-1.5 mt-1 flex-wrap">
+                  ${statusBadge}
+                  ${candleBadge}
+                  ${resonanceBadge}
+                </div>
+              </div>
+              <div class="text-right shrink-0">
+                <div class="text-[10px] text-slate-400">合并涨跌幅</div>
+                <div class="text-base font-bold font-mono ${pctColor}">${m.mergedPct > 0 ? '+' : ''}${m.mergedPct.toFixed(2)}%</div>
+              </div>
+            </div>
+
+            <!-- D1 + D2 -> 合并K线对比区 -->
+            <div class="mt-2.5 grid grid-cols-12 gap-2 items-center bg-slate-50 dark:bg-slate-900/75 rounded-xl p-2 border border-slate-100 dark:border-slate-800/80">
+              <div class="col-span-5">
+                ${renderMergeCandleSvg(st, m)}
+              </div>
+              <div class="col-span-7 grid grid-cols-2 gap-x-2 gap-y-1 text-[11px] font-mono">
+                <div class="flex justify-between"><span class="text-slate-400 font-sans">合并换手</span><span class="font-bold ${(m.mergedTurnover >= 10 && m.mergedTurnover <= 20) ? 'text-amber-500' : ''}">${m.mergedTurnover.toFixed(1)}%</span></div>
+                <div class="flex justify-between"><span class="text-slate-400 font-sans">量比</span><span class="font-bold ${st.volumeRatio > 1.6 ? 'text-red-500' : ''}">${st.volumeRatio.toFixed(2)}</span></div>
+                <div class="flex justify-between"><span class="text-slate-400 font-sans">振幅</span><span>${m.amplitude.toFixed(2)}%</span></div>
+                <div class="flex justify-between"><span class="text-slate-400 font-sans">实体</span><span class="${m.body >= 0 ? 'text-red-500' : 'text-emerald-500'}">${m.body >= 0 ? '+' : ''}${m.body.toFixed(2)}</span></div>
+                <div class="flex justify-between"><span class="text-slate-400 font-sans">上影线</span><span>${m.upperShadow.toFixed(2)}</span></div>
+                <div class="flex justify-between"><span class="text-slate-400 font-sans">下影线</span><span>${m.lowerShadow.toFixed(2)}</span></div>
+              </div>
+            </div>
+
+            ${!st.s2.passed ? `<div class="mt-2 text-[11px] text-slate-400 truncate">剔除原因：<span class="text-amber-500">${st.s2.failReasons.join(' · ')}</span></div>` : ''}
+          </div>
+        `;
+      }).join('');
+
+      setElHtml('screen2List', html);
+    }
+
+    // ==================== 模块 C 渲染：热点板块筛选与交叉选股 ====================
+    function renderHotTab(enrichedStocks, enrichedSectors) {
+      const sortedSectors = [...enrichedSectors].sort((a, b) => (b.hot.score - a.hot.score) || (b.avgChange - a.avgChange));
+      const minScore = appState.hotTierFilter === 'core' ? 5 : 3;
+      const qualifiedSectorNames = new Set(sortedSectors.filter(s => s.hot.score >= minScore).map(s => s.name));
+
+      const linkedStocks = enrichedStocks.filter(st => (st.s1.passed || st.s2.passed) && qualifiedSectorNames.has(st.sector));
+
+      if (!linkedStocks.length) {
+        setElHtml('hotLinkedStocksList', `
+          <div class="rounded-xl bg-white/70 dark:bg-slate-900/70 p-3 text-center text-xs text-slate-500">
+            当前「${appState.hotTierFilter === 'core' ? '核心热点(≥5分)' : '含支线热点(≥3分)'}」内暂无选股1/选股2达标个股（可补充第6项催化打分或切换含支线）
+          </div>
+        `);
+      } else {
+        setElHtml('hotLinkedStocksList', linkedStocks.map(st => `
+          <div onclick="openStockDetail('${st.code}')" class="tap-scale flex items-center justify-between p-2.5 rounded-xl bg-white dark:bg-slate-900/90 border border-red-500/20 cursor-pointer">
+            <div>
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-bold">${st.name}</span>
+                <span class="text-[11px] font-mono text-slate-400">${st.code}</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded bg-red-500/15 text-red-500 font-semibold">${st.sector}</span>
+              </div>
+              <div class="flex items-center gap-1 mt-1 text-[10px]">
+                ${st.s1.passed ? '<span class="px-1.5 py-0.2 rounded bg-red-500/10 text-red-500 font-semibold">选股1</span>' : ''}
+                ${st.s2.passed ? '<span class="px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-500 font-semibold">选股2</span>' : ''}
+                <span class="text-slate-400">市值 ${st.floatCap.toFixed(0)}亿 · 量比 ${st.volumeRatio.toFixed(2)}</span>
+              </div>
+            </div>
+            <div class="text-right font-mono">
+              <div class="text-xs font-bold ${st.pctChange >= 0 ? 'text-red-500' : 'text-emerald-500'}">${st.pctChange > 0 ? '+' : ''}${st.pctChange.toFixed(2)}%</div>
+              <div class="text-[10px] text-amber-500">合并 ${st.s2.merged.mergedPct > 0 ? '+' : ''}${st.s2.merged.mergedPct.toFixed(2)}%</div>
+            </div>
+          </div>
+        `).join(''));
+      }
+
+      const sectorsHtml = sortedSectors.map(sec => {
+        const h = sec.hot;
+        const badgeStyle = h.tier === 'core'
+          ? 'bg-red-500 text-white'
+          : (h.tier === 'branch' ? 'bg-amber-500 text-slate-950' : 'bg-slate-200 dark:bg-slate-800 text-slate-500');
+
+        return `
+          <div class="rounded-2xl bg-white dark:bg-[#131A2A] border ${h.tier === 'core' ? 'border-red-500/35' : 'border-slate-200/80 dark:border-slate-800'} p-3.5 shadow-xs space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="text-sm font-bold">${sec.name}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeStyle}">${h.score}分 · ${h.tierLabel}</span>
+                </div>
+                <div class="text-[11px] text-slate-400 mt-0.5 font-mono">
+                  均值 <span class="${sec.avgChange >= 0 ? 'text-red-500' : 'text-emerald-500'} font-bold">${sec.avgChange > 0 ? '+' : ''}${sec.avgChange.toFixed(2)}%</span> · 涨停 ${sec.limitUpCount}家(最高${sec.maxBoard}板)
+                </div>
+              </div>
+              <button onclick="openCatalystModal('${sec.id}')" class="tap-scale shrink-0 px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-slate-800 text-[11px] font-semibold text-amber-500 border border-slate-200/70 dark:border-slate-700">
+                编辑催化
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 gap-1.5 pt-2 border-t border-slate-100 dark:border-slate-800/80">
+              ${h.rules.map(r => `
+                <div class="flex items-start justify-between gap-2 text-[11px] ${r.pass ? 'text-slate-700 dark:text-slate-200' : 'text-slate-400'}">
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <span class="font-mono font-bold ${r.pass ? 'text-red-500' : 'text-slate-400'}">${r.pass ? '✓' : '✕'}</span>
+                    <span class="font-medium">${r.id}. ${r.title}</span>
+                  </div>
+                  <span class="text-right text-[10px] font-mono truncate max-w-[48%]">${r.detail}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      setElHtml('hotSectorsList', sectorsHtml);
+    }
+
+    // ==================== 模块 D 渲染：全市场板块主线判定 ====================
+    function renderMainlineTab(enrichedStocks, enrichedSectors) {
+      const sortedSectors = [...enrichedSectors].sort((a, b) => (b.mainline.checkCount - a.mainline.checkCount) || (b.hot.score - a.hot.score));
+      const trueMainlineNames = new Set(sortedSectors.filter(s => s.mainline.checkCount >= 4).map(s => s.name));
+      const mainlineStocks = enrichedStocks.filter(st => (st.s1.passed || st.s2.passed) && trueMainlineNames.has(st.sector));
+
+      if (!mainlineStocks.length) {
+        setElHtml('mainlineLinkedStocksList', `
+          <div class="rounded-xl bg-white/70 dark:bg-slate-900/70 p-3 text-center text-xs text-slate-500">
+            当前暂无打钩 4～5 项真主线内的选股1/选股2标的（可点击下方清单勾选核验盘面承接）
+          </div>
+        `);
+      } else {
+        setElHtml('mainlineLinkedStocksList', mainlineStocks.map(st => `
+          <div onclick="openStockDetail('${st.code}')" class="tap-scale flex items-center justify-between p-2.5 rounded-xl bg-white dark:bg-slate-900/90 border border-amber-500/30 cursor-pointer">
+            <div>
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-bold">${st.name}</span>
+                <span class="text-[11px] font-mono text-slate-400">${st.code}</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-500 font-bold">👑 ${st.sector}</span>
+              </div>
+              <div class="flex items-center gap-1 mt-1 text-[10px]">
+                ${st.s1.passed ? '<span class="px-1.5 py-0.2 rounded bg-red-500/10 text-red-500 font-semibold">选股1入选</span>' : ''}
+                ${st.s2.passed ? '<span class="px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-500 font-semibold">选股2入选</span>' : ''}
+                <span class="text-slate-400">换手 ${st.d2.turnover.toFixed(1)}% · 市值 ${st.floatCap.toFixed(0)}亿</span>
+              </div>
+            </div>
+            <div class="text-right font-mono">
+              <div class="text-xs font-bold ${st.pctChange >= 0 ? 'text-red-500' : 'text-emerald-500'}">${st.pctChange > 0 ? '+' : ''}${st.pctChange.toFixed(2)}%</div>
+              <div class="text-[10px] text-slate-400">量比 ${st.volumeRatio.toFixed(2)}</div>
+            </div>
+          </div>
+        `).join(''));
+      }
+
+      const sectorsHtml = sortedSectors.map(sec => {
+        const ml = sec.mainline;
+        const badgeCls = ml.level === 'true_mainline'
+          ? 'bg-red-500 text-white'
+          : (ml.level === 'sub_mainline' ? 'bg-amber-500 text-slate-950' : 'bg-slate-200 dark:bg-slate-800 text-slate-500');
+
+        return `
+          <div class="rounded-2xl bg-white dark:bg-[#131A2A] border ${ml.level === 'true_mainline' ? 'border-amber-500/45' : 'border-slate-200/80 dark:border-slate-800'} p-3.5 shadow-xs space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-sm font-bold">${sec.name}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeCls}">${ml.checkCount}/5项 · ${ml.verdict}</span>
+                </div>
+                <div class="text-[10px] text-slate-400 mt-0.5">点击下方勾选项可结合分时承接手动调整判定</div>
+              </div>
+              ${ml.isManual ? `<button onclick="resetMainlineChecks('${sec.id}')" class="text-[10px] text-slate-400 underline shrink-0">恢复自动</button>` : ''}
+            </div>
+
+            <div class="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800/80">
+              ${ml.criteria.map(c => `
+                <button onclick="toggleMainlineCheck('${sec.id}', ${c.idx})" class="w-full text-left flex items-start gap-2.5 p-2 rounded-xl transition ${c.checked ? 'bg-red-500/10 border border-red-500/25' : 'bg-slate-50 dark:bg-slate-900/60 border border-transparent'}">
+                  <span class="mt-0.5 w-4 h-4 rounded flex items-center justify-center text-xs font-bold shrink-0 ${c.checked ? 'bg-red-500 text-white' : 'border border-slate-400 text-transparent'}">✓</span>
+                  <div class="min-w-0">
+                    <div class="text-xs font-bold ${c.checked ? 'text-red-500' : 'text-slate-600 dark:text-slate-300'}">${c.name}</div>
+                    <div class="text-[10px] text-slate-400 leading-snug mt-0.5">${c.desc}</div>
+                  </div>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      setElHtml('mainlineSectorsList', sectorsHtml);
+    }
+
+    // ==================== 交互导航、主题、模态框与剪贴板控制 ====================
+    function switchTab(tabName) {
+      appState.activeTab = tabName;
+      const tabs = ['screen1', 'screen2', 'hot', 'mainline'];
+      tabs.forEach(t => {
+        const sec = document.getElementById(`tab-${t}`);
+        const nav = document.getElementById(`nav-${t}`);
+        if (sec) sec.classList.toggle('hidden', t !== tabName);
+        if (nav) {
+          if (t === tabName) {
+            nav.className = 'tap-scale flex flex-col items-center justify-center py-1 rounded-xl text-red-500 relative';
+          } else {
+            nav.className = 'tap-scale flex flex-col items-center justify-center py-1 rounded-xl text-slate-400 dark:text-slate-500 relative';
+          }
+        }
+      });
+    }
+
+    function setScreen1Mode(mode) {
+      appState.screen1Mode = mode;
+      const bPassed = document.getElementById('btn-s1-passed');
+      const bAll = document.getElementById('btn-s1-all');
+      if (bPassed && bAll) {
+        bPassed.className = mode === 'passed'
+          ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-red-500 shadow-xs transition'
+          : 'px-3 py-1.5 rounded-lg text-xs font-medium text-slate-500 dark:text-slate-400 transition';
+        bAll.className = mode === 'all'
+          ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-red-500 shadow-xs transition'
+          : 'px-3 py-1.5 rounded-lg text-xs font-medium text-slate-500 dark:text-slate-400 transition';
+      }
+      renderAll();
+    }
+
+    function setScreen2Mode(mode) {
+      appState.screen2Mode = mode;
+      const bPassed = document.getElementById('btn-s2-passed');
+      const bAll = document.getElementById('btn-s2-all');
+      if (bPassed && bAll) {
+        bPassed.className = mode === 'passed'
+          ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-amber-500 shadow-xs transition'
+          : 'px-3 py-1.5 rounded-lg text-xs font-medium text-slate-500 dark:text-slate-400 transition';
+        bAll.className = mode === 'all'
+          ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-amber-500 shadow-xs transition'
+          : 'px-3 py-1.5 rounded-lg text-xs font-medium text-slate-500 dark:text-slate-400 transition';
+      }
+      renderAll();
+    }
+
+    function setHotTierFilter(tier) {
+      appState.hotTierFilter = tier;
+      const bCore = document.getElementById('btn-hot-core');
+      const bAll = document.getElementById('btn-hot-all');
+      if (bCore && bAll) {
+        bCore.className = tier === 'core'
+          ? 'px-2 py-1 rounded-lg text-[11px] font-bold bg-red-500 text-white'
+          : 'px-2 py-1 rounded-lg text-[11px] font-medium text-slate-500 dark:text-slate-400';
+        bAll.className = tier === 'all'
+          ? 'px-2 py-1 rounded-lg text-[11px] font-bold bg-red-500 text-white'
+          : 'px-2 py-1 rounded-lg text-[11px] font-medium text-slate-500 dark:text-slate-400';
+      }
+      renderAll();
+    }
+
+    function toggleTheme() {
+      document.documentElement.classList.toggle('dark');
+    }
+
+    function openModal(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    function openStockDetail(code) {
+      const st = appState.data.stocks.find(s => s.code === code);
+      if (!st) return;
+      const s1 = evaluateScreen1(st);
+      const s2 = evaluateScreen2(st);
+      const m = s2.merged;
+
+      const html = `
+        <div class="space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-base font-bold">${st.name}</span>
+                <span class="text-xs font-mono text-slate-400">${st.code}</span>
+                <span class="text-[10px] px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-semibold">${st.sector}</span>
+              </div>
+              <div class="text-[11px] text-slate-400 mt-0.5">流通市值 ${st.floatCap.toFixed(2)} 亿 · 量比 ${st.volumeRatio.toFixed(2)}</div>
+            </div>
+            <button onclick="closeModal('stockDetailModal')" class="p-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 text-xs">✕</button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div class="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200/60 dark:border-slate-800 space-y-1">
+              <div class="text-xs font-bold text-red-500 flex justify-between">
+                <span>选股 1 核验</span>
+                <span>${s1.passed ? '✓ 入选' : '✕ 剔除'}</span>
+              </div>
+              ${s1.checks.map(c => `
+                <div class="flex justify-between text-[10px]">
+                  <span class="${c.pass ? 'text-slate-600 dark:text-slate-300' : 'text-slate-400'}">${c.pass ? '✓' : '✕'} ${c.label}</span>
+                  <span class="font-mono font-semibold ${c.pass ? 'text-red-500' : 'text-slate-400'}">${c.val}</span>
+                </div>
+              `).join('')}
+            </div>
+
+            <div class="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200/60 dark:border-slate-800 space-y-1">
+              <div class="text-xs font-bold text-amber-500 flex justify-between">
+                <span>选股 2 核验</span>
+                <span>${s2.passed ? '✓ 入选' : '✕ 剔除'}</span>
+              </div>
+              ${s2.checks.map(c => `
+                <div class="flex justify-between text-[10px]">
+                  <span class="${c.pass ? 'text-slate-600 dark:text-slate-300' : 'text-slate-400'}">${c.pass ? '✓' : '✕'} ${c.label}</span>
+                  <span class="font-mono font-semibold ${c.pass ? 'text-amber-500' : 'text-slate-400'}">${c.val}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/80 border border-slate-200/60 dark:border-slate-800 space-y-1.5">
+            <div class="text-xs font-bold">D1~D2 两日K线合并全字段明细（${m.candleType}）</div>
+            <div class="grid grid-cols-3 gap-1.5 text-[11px] font-mono">
+              <div><span class="text-slate-400 font-sans">合并开 O:</span> ${m.O.toFixed(2)}</div>
+              <div><span class="text-slate-400 font-sans">合并收 C:</span> ${m.C.toFixed(2)}</div>
+              <div><span class="text-slate-400 font-sans">合并高 H:</span> ${m.H.toFixed(2)}</div>
+              <div><span class="text-slate-400 font-sans">合并低 L:</span> ${m.L.toFixed(2)}</div>
+              <div><span class="text-slate-400 font-sans">合并量 V:</span> ${m.V}万手</div>
+              <div><span class="text-slate-400 font-sans">合并额 A:</span> ${m.A}亿</div>
+              <div><span class="text-slate-400 font-sans">振幅:</span> ${m.amplitude}%</div>
+              <div><span class="text-slate-400 font-sans">实体:</span> ${m.body}</div>
+              <div><span class="text-slate-400 font-sans">上下影:</span> ${m.upperShadow}/${m.lowerShadow}</div>
+            </div>
+          </div>
+        </div>
+      `;
+      setElHtml('stockDetailContent', html);
+      openModal('stockDetailModal');
+    }
+
+    function openIndexAdjustModal() {
+      const input = document.getElementById('indexPctInput');
+      if (input) input.value = appState.data.indexChange;
+      openModal('indexAdjustModal');
+    }
+
+    function applyIndexPct() {
+      const input = document.getElementById('indexPctInput');
+      const val = parseFloat(input ? input.value : '0');
+      if (Number.isNaN(val)) {
+        showToast('请输入有效的大盘涨跌幅数字');
+        return;
+      }
+      appState.data.indexChange = +val.toFixed(2);
+      closeModal('indexAdjustModal');
+      renderAll();
+      showToast(`已更新大盘基准为 ${val > 0 ? '+' : ''}${val.toFixed(2)}%，板块得分已重算`);
+    }
+
+    function quickSetIndex(val) {
+      appState.data.indexChange = val;
+      closeModal('indexAdjustModal');
+      renderAll();
+      showToast(`大盘基准已切换为 ${val > 0 ? '+' : ''}${val.toFixed(2)}%`);
+    }
+
+    function openCatalystModal(sectorId) {
+      const sec = appState.data.sectors.find(s => s.id === sectorId);
+      if (!sec) return;
+      appState.editingSectorId = sectorId;
+      setElText('catalystModalTitle', `编辑「${sec.name}」催化逻辑`);
+      const cb = document.getElementById('catalystHasCheckbox');
+      const note = document.getElementById('catalystNoteInput');
+      if (cb) cb.checked = Boolean(sec.catalyst && sec.catalyst.trim());
+      if (note) note.value = sec.catalyst || '';
+      openModal('catalystModal');
+    }
+
+    function saveCatalystEdit() {
+      const sec = appState.data.sectors.find(s => s.id === appState.editingSectorId);
+      if (!sec) return;
+      const cb = document.getElementById('catalystHasCheckbox');
+      const note = document.getElementById('catalystNoteInput');
+      const text = (note ? note.value : '').trim();
+      sec.catalyst = (cb && cb.checked) ? (text || '具备明确政策/订单/业绩催化') : '';
+      closeModal('catalystModal');
+      renderAll();
+      showToast(`已更新「${sec.name}」催化判定`);
+    }
+
+    function toggleMainlineCheck(sectorId, checkIdx) {
+      const sec = appState.data.sectors.find(s => s.id === sectorId);
+      if (!sec) return;
+      const current = evaluateMainlineSector(sec);
+      const nextChecks = current.criteria.map(c => c.checked);
+      nextChecks[checkIdx] = !nextChecks[checkIdx];
+      sec.manualChecks = nextChecks;
+      renderAll();
+    }
+
+    function resetMainlineChecks(sectorId) {
+      const sec = appState.data.sectors.find(s => s.id === sectorId);
+      if (!sec) return;
+      sec.manualChecks = null;
+      renderAll();
+      showToast(`已恢复「${sec.name}」自动主线判定`);
+    }
+
+    function copyMainlineStockCodes() {
+      const { indexChange, sectors, stocks } = appState.data;
+      const trueNames = new Set(
+        sectors.filter(sec => evaluateMainlineSector(sec).checkCount >= 4).map(sec => sec.name)
+      );
+      const targets = stocks.filter(st => {
+        const pass = evaluateScreen1(st).passed || evaluateScreen2(st).passed;
+        return pass && trueNames.has(st.sector);
+      });
+      if (!targets.length) {
+        showToast('当前暂无真主线入选标的');
+        return;
+      }
+      const text = targets.map(t => `${t.code} ${t.name} (${t.sector})`).join('\n');
+      copyTextFallback(text, `已复制 ${targets.length} 只真主线标的代码`);
+    }
+
+    function openDataModal() {
+      openModal('dataCenterModal');
+    }
+
+    function copyTextFallback(text, successMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg || '已复制到剪贴板');
+      } catch (e) {
+        showToast('复制失败，请手动长按复制');
+      }
+      document.body.removeChild(ta);
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      setElText('toastText', msg);
+      if (!box) return;
+      box.classList.remove('opacity-0');
+      box.classList.add('opacity-100');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        box.classList.remove('opacity-100');
+        box.classList.add('opacity-0');
+      }, 2400);
+    }
+
     // ==================== iPhone 浏览器盘中实时直连引擎（免服务器/免CORS限制） ====================
     function loadScriptJsonp(url, timeoutMs = 5000) {
       return new Promise((resolve) => {
