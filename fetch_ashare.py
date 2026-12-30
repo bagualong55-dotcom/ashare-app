@@ -54,21 +54,9 @@ def with_market_prefix(code: str) -> str:
 
 def generate_candidate_prefixed_codes() -> list:
     """
-    生成沪深A股全量标准代码段（无需访问易被海外IP拦截的交易所名录接口）：
+    生成沪深A股全量标准代码段（直接跳过易被海外IP拦截的交易所名录接口，提速20秒）：
     涵盖沪市主板(600/601/603/605)、科创板(688)、深市主板(000/001/002/003)、创业板(300/301)。
     """
-    if ak is not None:
-        try:
-            code_fn = getattr(ak, "stock_info_a_code_name", None)
-            if code_fn is not None:
-                df = code_fn()
-                if df is not None and not df.empty and "code" in df.columns:
-                    codes = [with_market_prefix(c) for c in df["code"].tolist() if str(c).strip().isdigit()]
-                    if len(codes) > 3000:
-                        return codes
-        except Exception as exc:
-            print(f"[提示] akshare代码表跳过，启用内置全A股号段生成器: {exc}")
-
     prefixed = []
     ranges = [
         ("sh", 600000, 601000),
@@ -191,7 +179,12 @@ def fetch_25d_kline_tencent(code: str) -> pd.DataFrame:
         try:
             resp = requests.get(url, headers=HEADERS, timeout=8)
             payload = resp.json()
-            stock_node = payload.get("data", {}).get(p_code, {})
+            raw_data = payload.get("data")
+            if not isinstance(raw_data, dict):
+                return pd.DataFrame()
+            stock_node = raw_data.get(p_code, {})
+            if not isinstance(stock_node, dict):
+                return pd.DataFrame()
             k_list = stock_node.get("qfqday") or stock_node.get("day") or []
             if len(k_list) < 3:
                 return pd.DataFrame()
