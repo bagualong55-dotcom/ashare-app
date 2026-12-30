@@ -1,5 +1,5 @@
 {
-  "updateTime": "2026-12-30 22:23:05",
+  "updateTime": "2026-12-30 22:40:14",
   "indexChange": 0.59,
   "shIndex": 3583.57,
   "cybIndex": 2195.34,
@@ -2284,40 +2284,6 @@
       }
     },
     {
-      "code": "002183",
-      "name": "怡 亚 通",
-      "sector": "交通运输",
-      "floatCap": 83.1,
-      "volumeRatio": 2.33,
-      "hasLimitUp20d": false,
-      "limitUpCount20d": 0,
-      "lastLimitUpDate": "无",
-      "underInvestigation": false,
-      "investigationReason": "",
-      "prevClose": 3.21,
-      "prevOpen": 3.25,
-      "d1": {
-        "date": "2026-12-29",
-        "o": 3.22,
-        "h": 3.25,
-        "l": 3.17,
-        "c": 3.23,
-        "v": 2404.94,
-        "a": 0.78,
-        "turnover": 0.93
-      },
-      "d2": {
-        "date": "2026-12-30",
-        "o": 3.3,
-        "h": 3.45,
-        "l": 3.18,
-        "c": 3.2,
-        "v": 5835.42,
-        "a": 1.92,
-        "turnover": 2.25
-      }
-    },
-    {
       "code": "603998",
       "name": "方盛制药",
       "sector": "沪深主板活跃股",
@@ -2349,6 +2315,40 @@
         "v": 1614.84,
         "a": 1.92,
         "turnover": 3.68
+      }
+    },
+    {
+      "code": "002183",
+      "name": "怡 亚 通",
+      "sector": "交通运输",
+      "floatCap": 83.1,
+      "volumeRatio": 2.33,
+      "hasLimitUp20d": false,
+      "limitUpCount20d": 0,
+      "lastLimitUpDate": "无",
+      "underInvestigation": false,
+      "investigationReason": "",
+      "prevClose": 3.21,
+      "prevOpen": 3.25,
+      "d1": {
+        "date": "2026-12-29",
+        "o": 3.22,
+        "h": 3.25,
+        "l": 3.17,
+        "c": 3.23,
+        "v": 2404.94,
+        "a": 0.78,
+        "turnover": 0.93
+      },
+      "d2": {
+        "date": "2026-12-30",
+        "o": 3.3,
+        "h": 3.45,
+        "l": 3.18,
+        "c": 3.2,
+        "v": 5835.42,
+        "a": 1.92,
+        "turnover": 2.25
       }
     },
     {
@@ -2454,40 +2454,6 @@
       }
     },
     {
-      "code": "600456",
-      "name": "宝钛股份",
-      "sector": "有色金属",
-      "floatCap": 116.82,
-      "volumeRatio": 2.0,
-      "hasLimitUp20d": false,
-      "limitUpCount20d": 0,
-      "lastLimitUpDate": "无",
-      "underInvestigation": false,
-      "investigationReason": "",
-      "prevClose": 23.55,
-      "prevOpen": 23.4,
-      "d1": {
-        "date": "2026-12-29",
-        "o": 23.58,
-        "h": 23.66,
-        "l": 23.07,
-        "c": 23.66,
-        "v": 308.27,
-        "a": 0.73,
-        "turnover": 0.65
-      },
-      "d2": {
-        "date": "2026-12-30",
-        "o": 23.5,
-        "h": 24.88,
-        "l": 23.44,
-        "c": 24.45,
-        "v": 739.71,
-        "a": 1.79,
-        "turnover": 1.55
-      }
-    },
-    {
       "code": "600621",
       "name": "华鑫股份",
       "sector": "沪深主板活跃股",
@@ -2519,6 +2485,40 @@
         "v": 1606.38,
         "a": 1.79,
         "turnover": 1.51
+      }
+    },
+    {
+      "code": "600456",
+      "name": "宝钛股份",
+      "sector": "有色金属",
+      "floatCap": 116.82,
+      "volumeRatio": 2.0,
+      "hasLimitUp20d": false,
+      "limitUpCount20d": 0,
+      "lastLimitUpDate": "无",
+      "underInvestigation": false,
+      "investigationReason": "",
+      "prevClose": 23.55,
+      "prevOpen": 23.4,
+      "d1": {
+        "date": "2026-12-29",
+        "o": 23.58,
+        "h": 23.66,
+        "l": 23.07,
+        "c": 23.66,
+        "v": 308.27,
+        "a": 0.73,
+        "turnover": 0.65
+      },
+      "d2": {
+        "date": "2026-12-30",
+        "o": 23.5,
+        "h": 24.88,
+        "l": 23.44,
+        "c": 24.45,
+        "v": 739.71,
+        "a": 1.79,
+        "turnover": 1.55
       }
     },
     {
