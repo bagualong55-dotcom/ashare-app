@@ -37,7 +37,6 @@
     };
   </script>
   <style>
-    /* iPhone 移动端触控与安全区适配 */
     html, body {
       -webkit-tap-highlight-color: transparent;
       overscroll-behavior-y: none;
@@ -55,7 +54,6 @@
     .safe-bottom {
       padding-bottom: max(env(safe-area-inset-bottom), 10px);
     }
-    /* 隐藏横向滚动条 */
     .no-scrollbar::-webkit-scrollbar {
       display: none;
     }
@@ -70,21 +68,18 @@
   <!-- 顶部状态与大盘基准吸顶栏 -->
   <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl border-b border-slate-200/80 dark:border-slate-800/80 safe-top">
     <div class="max-w-xl mx-auto px-3.5 pb-2.5">
-      <!-- 第一行：标题、数据状态徽标与操作按钮 -->
       <div class="flex items-center justify-between gap-2">
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <span class="inline-flex items-center justify-center w-5 h-5 rounded-lg bg-gradient-to-br from-red-500 to-rose-600 text-white text-[11px] font-bold shadow-xs">量</span>
             <h1 class="text-[15px] font-bold tracking-tight truncate">A股量化选股与主线研判</h1>
           </div>
-          <!-- 数据源状态条 -->
           <div class="mt-1 flex items-center gap-1.5 text-[11px]">
             <span id="dataStatusDot" class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
             <span id="dataStatusText" class="text-slate-500 dark:text-slate-400 truncate">离线演示数据（兜底模式）</span>
           </div>
         </div>
 
-        <!-- 右侧快捷操作 -->
         <div class="flex items-center gap-1.5 shrink-0">
           <button onclick="toggleDarkMode()" title="切换深浅色主题" class="tap-scale w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700/70">
             <svg id="themeIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -105,7 +100,7 @@
         </div>
       </div>
 
-      <!-- 第二行：大盘基准行情卡片条 -->
+      <!-- 大盘基准行情卡片条 -->
       <div class="mt-2 grid grid-cols-3 gap-2">
         <div class="rounded-xl bg-slate-100/90 dark:bg-slate-800/80 px-2.5 py-1.5 flex items-center justify-between">
           <span class="text-[11px] text-slate-500 dark:text-slate-400">上证</span>
@@ -129,6 +124,12 @@
           </div>
         </div>
       </div>
+
+      <!-- 实时抓数进度与异常诊断条 -->
+      <div id="liveProgressBanner" class="hidden mt-2 rounded-xl px-2.5 py-1.5 text-[11px] flex items-center justify-between gap-2 bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80">
+        <span id="liveProgressText" class="truncate font-medium text-slate-700 dark:text-slate-200">准备连接行情节点...</span>
+        <button onclick="document.getElementById('liveProgressBanner').classList.add('hidden')" class="shrink-0 text-slate-400 hover:text-slate-600 px-1">✕</button>
+      </div>
     </div>
   </header>
 
@@ -137,7 +138,6 @@
 
     <!-- ==================== 页面 1：选股 1（单日强势确认模型） ==================== -->
     <section id="tab-screen1" class="space-y-3">
-      <!-- 模型条件说明卡片 -->
       <div class="rounded-2xl bg-white dark:bg-slate-900 p-3.5 shadow-xs border border-slate-200/70 dark:border-slate-800/80">
         <div class="flex items-center justify-between">
           <div>
@@ -150,7 +150,6 @@
           <span id="s1BadgeCount" class="px-2.5 py-1 rounded-full bg-red-500/10 text-red-500 text-xs font-bold font-mono">0 只入选</span>
         </div>
 
-        <!-- 6项硬性过滤网格 -->
         <div class="mt-2.5 grid grid-cols-3 gap-1.5 text-[11px]">
           <div class="rounded-xl bg-slate-50 dark:bg-slate-800/70 px-2 py-1.5 border border-slate-100 dark:border-slate-800">
             <div class="text-slate-400 text-[10px]">流通市值</div>
@@ -178,7 +177,6 @@
           </div>
         </div>
 
-        <!-- 视图切换条 -->
         <div class="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
           <div class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-950 p-0.5">
             <button id="btn-s1-passed" onclick="setScreen1Mode('passed')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-red-500 shadow-xs transition">仅看达标入选</button>
@@ -187,7 +185,6 @@
           <span class="text-[11px] text-slate-400">点击卡片看逐项核验</span>
         </div>
 
-        <!-- 单股代码实时核验栏 -->
         <div class="mt-2.5 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center gap-1.5">
           <input id="quickStockCodeInput" type="text" inputmode="numeric" maxlength="6" placeholder="输入6位代码实时核验 (如 002232)" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-200/80 dark:border-slate-700/80 text-xs font-mono focus:outline-none focus:border-red-500" />
           <button onclick="diagnoseSingleStockLive()" id="quickDiagBtn" class="tap-scale shrink-0 px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-slate-800 text-white text-xs font-semibold border border-slate-700/80">
@@ -196,13 +193,11 @@
         </div>
       </div>
 
-      <!-- 选股1股票列表容器 -->
       <div id="screen1List" class="space-y-2.5"></div>
     </section>
 
     <!-- ==================== 页面 2：选股 2（两日 K 线合并量化模型） ==================== -->
     <section id="tab-screen2" class="hidden space-y-3">
-      <!-- 合并规则卡片 -->
       <div class="rounded-2xl bg-white dark:bg-slate-900 p-3.5 shadow-xs border border-slate-200/70 dark:border-slate-800/80">
         <div class="flex items-center justify-between">
           <div>
@@ -215,7 +210,6 @@
           <span id="s2BadgeCount" class="px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 text-xs font-bold font-mono">0 只入选</span>
         </div>
 
-        <!-- 合并公式说明 -->
         <div class="mt-2.5 rounded-xl bg-amber-500/5 border border-amber-500/20 p-2.5 text-[11px] space-y-1 text-slate-600 dark:text-slate-300">
           <div class="flex items-center justify-between">
             <span class="text-slate-400">合并开收高底：</span>
@@ -231,7 +225,6 @@
           </div>
         </div>
 
-        <!-- 视图切换条 -->
         <div class="mt-3 pt-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
           <div class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-950 p-0.5">
             <button id="btn-s2-passed" onclick="setScreen2Mode('passed')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-amber-600 dark:text-amber-400 shadow-xs transition">仅看合并达标</button>
@@ -241,7 +234,6 @@
         </div>
       </div>
 
-      <!-- 选股2股票列表容器 -->
       <div id="screen2List" class="space-y-2.5"></div>
     </section>
 
@@ -334,7 +326,6 @@
         <button onclick="closeModal('dataCenterModal')" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-xs">关闭</button>
       </div>
 
-      <!-- 快捷操作按钮组 -->
       <div class="grid grid-cols-2 gap-2">
         <button onclick="fetchLiveMarketData(); closeModal('dataCenterModal');" class="tap-scale p-3 rounded-2xl bg-red-500 text-white text-left">
           <div class="text-xs font-bold">1. 手机直连实时刷新</div>
@@ -355,7 +346,6 @@
         </button>
       </div>
 
-      <!-- 手工录入自定义标的表单 -->
       <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/60 p-3 border border-slate-200/70 dark:border-slate-700/70 space-y-2">
         <div class="text-xs font-bold">手工录入自定义候选股（盘中快速测算）</div>
         <div class="grid grid-cols-3 gap-2 text-xs">
@@ -546,9 +536,9 @@
     // ==================== 2. 全局应用状态 ====================
     const appState = {
       activeTab: 'screen1',
-      screen1Mode: 'passed', // 'passed' | 'all'
-      screen2Mode: 'passed', // 'passed' | 'all'
-      dataMode: 'fallback',  // 'live' | 'online' | 'local' | 'fallback'
+      screen1Mode: 'passed',
+      screen2Mode: 'passed',
+      dataMode: 'fallback',
       data: null
     };
 
@@ -585,14 +575,12 @@
       const mergedL = Math.min(Number(d1.l), Number(d2.l));
       const maxClose = Math.max(Number(d1.c), Number(d2.c));
 
-      // 严格按用户指定公式：max(D1收盘, D2收盘) / 合并前一日开盘 - 1
       const mergedPct = prevOpen > 0 ? ((maxClose - prevOpen) / prevOpen) * 100 : 0;
       const mergedAmp = prevClose > 0 ? ((mergedH - mergedL) / prevClose) * 100 : 0;
       const mergedTurnover = Number(d1.turnover || 0) + Number(d2.turnover || 0);
       const cap = Number(stock.floatCap || 0);
       const vr = Number(stock.volumeRatio || 0);
 
-      // K线合并形态识别
       const totalRange = Math.max(mergedH - mergedL, 0.0001);
       const bodyLen = Math.abs(mergedC - mergedO);
       const upperShadow = mergedH - Math.max(mergedO, mergedC);
@@ -635,19 +623,13 @@
 
     function evaluateSectorScore(sec, indexChange) {
       const excess = Number(sec.avgChange || 0) - Number(indexChange || 0);
-      // 1. 板块强度 (25分)
       const s1 = Math.max(0, Math.min(25, Math.round((excess + 1) * 6.5)));
-      // 2. 赚钱效应 (20分)
       const s2 = Math.max(0, Math.min(20, Math.round((Number(sec.upRatio || 0) / 100) * 22)));
-      // 3. 涨停梯队 (20分)
       const s3 = Math.max(0, Math.min(20, Number(sec.limitUpCount || 0) * 2 + Number(sec.maxBoard || 0) * 2));
-      // 4. 主力资金 (15分)
       const inflow = Number(sec.mainInflow || 0);
       const s4 = inflow <= 0 ? 2 : Math.min(15, Math.round(4 + inflow * 0.35));
-      // 5. 量能释放 (10分)
       const volExp = Number(sec.volExpandRatio || 0);
       const s5 = Math.max(0, Math.min(10, Math.round(volExp / 6)));
-      // 6. 催化逻辑 (10分)
       const hasCatalyst = Boolean((sec.catalyst || '').trim().length >= 4);
       const s6 = hasCatalyst ? 10 : 4;
 
@@ -787,7 +769,6 @@
       if (!appState.data) return;
       const d = appState.data;
 
-      // 更新顶部状态条
       const dot = document.getElementById('dataStatusDot');
       const txt = document.getElementById('dataStatusText');
       if (appState.dataMode === 'live') {
@@ -804,7 +785,6 @@
         txt.textContent = `离线演示数据 · ${d.updateTime}`;
       }
 
-      // 更新大盘卡片
       document.getElementById('shIndexVal').textContent = d.shIndex.toFixed(2);
       const shEl = document.getElementById('shIndexPct');
       shEl.textContent = `${d.indexChange >= 0 ? '+' : ''}${d.indexChange.toFixed(2)}%`;
@@ -949,7 +929,6 @@
                 </div>
               </div>
 
-              <!-- 右侧迷你两日+合并K线图 -->
               ${renderMiniMergedSvg(st.d1, st.d2, ev)}
             </div>
 
@@ -1002,7 +981,6 @@
               </div>
             </div>
 
-            <!-- 6项核心数据格 -->
             <div class="grid grid-cols-4 gap-1.5 text-center rounded-xl bg-slate-50 dark:bg-slate-950 p-2 text-[11px]">
               <div>
                 <div class="text-[10px] text-slate-400">上涨占比</div>
@@ -1022,7 +1000,6 @@
               </div>
             </div>
 
-            <!-- 催化备注编辑 -->
             <div class="flex items-center gap-1.5">
               <input
                 type="text"
@@ -1121,46 +1098,56 @@
             </div>
           </div>
 
-          <!-- 两日K线对比图与关键数值 -->
+          <!-- 两日K线对比与合成示意图 -->
           <div class="rounded-2xl bg-slate-50 dark:bg-slate-950 p-3 border border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-3">
-            <div class="space-y-1 text-xs flex-1">
-              <div class="flex justify-between"><span class="text-slate-400">昨日(${st.d1.date})：</span><span class="font-mono">开${st.d1.o} 收${st.d1.c} 换${st.d1.turnover}%</span></div>
-              <div class="flex justify-between"><span class="text-slate-400">今日(${st.d2.date})：</span><span class="font-mono">开${st.d2.o} 收${st.d2.c} 换${st.d2.turnover}%</span></div>
-              <div class="flex justify-between"><span class="text-slate-400">两日合并涨幅：</span><span class="font-mono font-bold ${ev2.mergedPct >= 0 ? 'text-red-500' : 'text-emerald-500'}">${ev2.mergedPct >= 0 ? '+' : ''}${ev2.mergedPct.toFixed(2)}%</span></div>
-              <div class="flex justify-between"><span class="text-slate-400">两日合并换手：</span><span class="font-mono font-bold">${ev2.mergedTurnover.toFixed(2)}%</span></div>
+            <div class="space-y-1 text-[11px] flex-1">
+              <div class="font-bold text-slate-700 dark:text-slate-200">两日 K 线合并对照（${st.d1.date} + ${st.d2.date}）</div>
+              <div class="font-mono text-slate-500">昨日(D1)：开 ${st.d1.o.toFixed(2)} / 收 ${st.d1.c.toFixed(2)} / 换 ${st.d1.turnover.toFixed(2)}%</div>
+              <div class="font-mono text-slate-500">今日(D2)：开 ${st.d2.o.toFixed(2)} / 收 ${st.d2.c.toFixed(2)} / 换 ${st.d2.turnover.toFixed(2)}%</div>
+              <div class="font-mono font-bold text-amber-600 dark:text-amber-400">合并形态：${ev2.patternName} · 合并涨 ${ev2.mergedPct >= 0 ? '+' : ''}${ev2.mergedPct.toFixed(2)}%</div>
             </div>
             ${renderMiniMergedSvg(st.d1, st.d2, ev2)}
           </div>
 
-          <!-- 选股1逐项核验 -->
+          <!-- 选股 1 逐项核验 -->
           <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 p-3 space-y-1.5">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-bold">选股 1（单日模型）逐项核验</span>
-              <span class="text-[11px] font-bold ${ev1.passed ? 'text-red-500' : 'text-slate-400'}">${ev1.passed ? '全部达标' : '未全部达标'}</span>
+              <span class="text-xs font-bold">选股 1 · 单日模型逐项诊断</span>
+              <span class="text-[11px] font-bold ${ev1.passed ? 'text-red-500' : 'text-slate-400'}">${ev1.passed ? '全部通过' : '未全部通过'}</span>
             </div>
-            ${ev1.checks.map(c => `
-              <div class="flex items-center justify-between text-xs py-1 border-b border-slate-100 dark:border-slate-800/70 last:border-0">
-                <span class="text-slate-600 dark:text-slate-300">${c.label}</span>
-                <span class="font-mono font-semibold ${c.ok ? 'text-red-500' : 'text-slate-400'}">${c.val} ${c.ok ? '✓' : '✕'}</span>
-              </div>
-            `).join('')}
+            <div class="grid grid-cols-2 gap-1.5 pt-1">
+              ${ev1.checks.map(c => `
+                <div class="rounded-xl px-2.5 py-1.5 text-[11px] ${c.ok ? 'bg-red-500/5 text-slate-700 dark:text-slate-200' : 'bg-slate-100 dark:bg-slate-800/80 text-slate-400'}">
+                  <div class="flex items-center justify-between">
+                    <span>${c.ok ? '✓' : '✕'} ${c.label}</span>
+                  </div>
+                  <div class="font-mono font-bold mt-0.5 ${c.ok ? 'text-red-500' : ''}">${c.val}</div>
+                </div>
+              `).join('')}
+            </div>
           </div>
 
-          <!-- 选股2逐项核验 -->
+          <!-- 选股 2 逐项核验 -->
           <div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 p-3 space-y-1.5">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-bold">选股 2（两日合并模型）逐项核验</span>
-              <span class="text-[11px] font-bold ${ev2.passed ? 'text-amber-500' : 'text-slate-400'}">${ev2.passed ? '全部达标' : '未全部达标'}</span>
+              <span class="text-xs font-bold">选股 2 · 两日合并模型逐项诊断</span>
+              <span class="text-[11px] font-bold ${ev2.passed ? 'text-amber-500' : 'text-slate-400'}">${ev2.passed ? '全部通过' : '未全部通过'}</span>
             </div>
-            ${ev2.checks.map(c => `
-              <div class="flex items-center justify-between text-xs py-1 border-b border-slate-100 dark:border-slate-800/70 last:border-0">
-                <span class="text-slate-600 dark:text-slate-300">${c.label}</span>
-                <span class="font-mono font-semibold ${c.ok ? 'text-amber-500' : 'text-slate-400'}">${c.val} ${c.ok ? '✓' : '✕'}</span>
-              </div>
-            `).join('')}
+            <div class="grid grid-cols-2 gap-1.5 pt-1">
+              ${ev2.checks.map(c => `
+                <div class="rounded-xl px-2.5 py-1.5 text-[11px] ${c.ok ? 'bg-amber-500/10 text-slate-700 dark:text-slate-200' : 'bg-slate-100 dark:bg-slate-800/80 text-slate-400'}">
+                  <div class="flex items-center justify-between">
+                    <span>${c.ok ? '✓' : '✕'} ${c.label}</span>
+                  </div>
+                  <div class="font-mono font-bold mt-0.5 ${c.ok ? 'text-amber-600 dark:text-amber-400' : ''}">${c.val}</div>
+                </div>
+              `).join('')}
+            </div>
           </div>
 
-          <button onclick="closeModal('stockDetailModal')" class="tap-scale w-full py-2.5 rounded-2xl bg-slate-900 dark:bg-slate-800 text-white text-xs font-bold">完成关闭</button>
+          <button onclick="closeModal('stockDetailModal')" class="tap-scale w-full py-2.5 rounded-2xl bg-slate-900 dark:bg-slate-800 text-white text-xs font-bold">
+            关闭诊断面板
+          </button>
         </div>
       `;
 
@@ -1168,50 +1155,60 @@
       openModal('stockDetailModal');
     }
 
-    // ==================== 5. 交互控制与 Tab 切换 ====================
-    function switchTab(tab) {
-      appState.activeTab = tab;
+    // ==================== 5. 交互控制与状态切换函数 ====================
+    function switchTab(tabName) {
+      appState.activeTab = tabName;
       ['screen1', 'screen2', 'sectors', 'mainline'].forEach(t => {
-        const sec = document.getElementById(`tab-${t}`);
-        const nav = document.getElementById(`nav-${t}`);
-        if (sec) sec.classList.toggle('hidden', t !== tab);
-        if (nav) {
-          nav.className = t === tab
-            ? 'tap-scale flex flex-col items-center justify-center py-1 text-red-500 font-bold'
-            : 'tap-scale flex flex-col items-center justify-center py-1 text-slate-400 font-medium';
+        const secEl = document.getElementById(`tab-${t}`);
+        const navEl = document.getElementById(`nav-${t}`);
+        if (!secEl || !navEl) return;
+        if (t === tabName) {
+          secEl.classList.remove('hidden');
+          navEl.classList.remove('text-slate-400');
+          navEl.classList.add('text-red-500');
+        } else {
+          secEl.classList.add('hidden');
+          navEl.classList.remove('text-red-500');
+          navEl.classList.add('text-slate-400');
         }
       });
     }
 
     function setScreen1Mode(mode) {
       appState.screen1Mode = mode;
-      document.getElementById('btn-s1-passed').className = mode === 'passed'
-        ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-red-500 shadow-xs transition'
-        : 'px-3 py-1.5 rounded-lg text-xs font-medium text-slate-500 dark:text-slate-400 transition';
-      document.getElementById('btn-s1-all').className = mode === 'all'
-        ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-red-500 shadow-xs transition'
-        : 'px-3 py-1.5 rounded-lg text-xs font-medium text-slate-500 dark:text-slate-400 transition';
+      const btnPassed = document.getElementById('btn-s1-passed');
+      const btnAll = document.getElementById('btn-s1-all');
+      if (mode === 'passed') {
+        btnPassed.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-red-500 shadow-xs transition';
+        btnAll.className = 'px-3 py-1.5 rounded-lg text-xs font-medium text-slate-500 dark:text-slate-400 transition';
+      } else {
+        btnAll.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-red-500 shadow-xs transition';
+        btnPassed.className = 'px-3 py-1.5 rounded-lg text-xs font-medium text-slate-500 dark:text-slate-400 transition';
+      }
       renderScreen1Tab();
     }
 
     function setScreen2Mode(mode) {
       appState.screen2Mode = mode;
-      document.getElementById('btn-s2-passed').className = mode === 'passed'
-        ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-amber-600 dark:text-amber-400 shadow-xs transition'
-        : 'px-3 py-1.5 rounded-lg text-xs font-medium text-slate-500 dark:text-slate-400 transition';
-      document.getElementById('btn-s2-all').className = mode === 'all'
-        ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-amber-600 dark:text-amber-400 shadow-xs transition'
-        : 'px-3 py-1.5 rounded-lg text-xs font-medium text-slate-500 dark:text-slate-400 transition';
+      const btnPassed = document.getElementById('btn-s2-passed');
+      const btnAll = document.getElementById('btn-s2-all');
+      if (mode === 'passed') {
+        btnPassed.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-amber-600 dark:text-amber-400 shadow-xs transition';
+        btnAll.className = 'px-3 py-1.5 rounded-lg text-xs font-medium text-slate-500 dark:text-slate-400 transition';
+      } else {
+        btnAll.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-amber-600 dark:text-amber-400 shadow-xs transition';
+        btnPassed.className = 'px-3 py-1.5 rounded-lg text-xs font-medium text-slate-500 dark:text-slate-400 transition';
+      }
       renderScreen2Tab();
     }
 
-    function updateSectorCatalyst(secId, text) {
+    function updateSectorCatalyst(secId, textVal) {
       const sec = (appState.data?.sectors || []).find(s => s.id === secId);
       if (!sec) return;
-      sec.catalyst = text.trim();
+      sec.catalyst = String(textVal || '').trim();
       saveLocalMarketCache();
       renderSectorsTab();
-      showToast('已更新板块催化备注');
+      showToast('已更新板块催化逻辑并重新计分');
     }
 
     function toggleMainlineCheck(secId, key) {
@@ -1232,27 +1229,42 @@
       if (el) el.classList.add('hidden');
     }
 
-    let toastTimer = null;
-    function showToast(msg) {
-      const box = document.getElementById('toastBox');
-      const txt = document.getElementById('toastMsg');
-      if (!box || !txt) return;
-      txt.textContent = msg;
-      box.classList.remove('opacity-0');
-      if (toastTimer) clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => box.classList.add('opacity-0'), 2600);
-    }
-
     function toggleDarkMode() {
       const isDark = document.documentElement.classList.toggle('dark');
       try { localStorage.setItem('ashare_theme_dark', isDark ? '1' : '0'); } catch (e) {}
     }
 
-    // ==================== 6. JSONP 手机直连实时行情引擎（免CORS，支持本地离线打开） ====================
-    function loadScriptJsonp(url, timeoutMs = 6000) {
+    let toastTimer = null;
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      const label = document.getElementById('toastMsg');
+      if (!box || !label) return;
+      label.textContent = msg;
+      box.classList.remove('opacity-0');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        box.classList.add('opacity-0');
+      }, 2800);
+    }
+
+    // ==================== 6. JSONP 手机直连实时行情引擎（双引擎极速版 + 可视化进度） ====================
+    function setLiveProgress(text, isError = false) {
+      const banner = document.getElementById('liveProgressBanner');
+      const label = document.getElementById('liveProgressText');
+      if (!banner || !label) return;
+      banner.classList.remove('hidden');
+      if (isError) {
+        banner.className = 'mt-2 rounded-xl px-2.5 py-1.5 text-[11px] flex items-center justify-between gap-2 bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400';
+      } else {
+        banner.className = 'mt-2 rounded-xl px-2.5 py-1.5 text-[11px] flex items-center justify-between gap-2 bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 text-slate-700 dark:text-slate-200';
+      }
+      label.textContent = text;
+    }
+
+    function loadScriptJsonp(url, timeoutMs = 6500, charset = 'gbk') {
       return new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.charset = 'gbk';
+        if (charset) script.charset = charset;
         const timer = setTimeout(() => {
           script.remove();
           reject(new Error('接口请求超时'));
@@ -1266,22 +1278,22 @@
         script.onerror = () => {
           clearTimeout(timer);
           script.remove();
-          reject(new Error('网络请求失败'));
+          reject(new Error('网络拦截或连接失败'));
         };
         script.src = url;
         document.head.appendChild(script);
       });
     }
 
-    function loadCallbackJsonp(baseUrl, cbParamName = 'cb', timeoutMs = 6000) {
+    function loadCallbackJsonp(baseUrl, cbParamName = 'cb', timeoutMs = 6500) {
       return new Promise((resolve, reject) => {
-        const cbName = `jsonp_cb_${Date.now()}_${Math.floor(Math.random() * 100000)}`;
+        const cbName = `jsonp_cb_${Date.now()}_${Math.floor(Math.random() * 1000000)}`;
         const sep = baseUrl.includes('?') ? '&' : '?';
         const script = document.createElement('script');
         const timer = setTimeout(() => {
           delete window[cbName];
           script.remove();
-          reject(new Error('板块接口超时'));
+          reject(new Error('行情节点响应超时'));
         }, timeoutMs);
 
         window[cbName] = (payload) => {
@@ -1294,7 +1306,7 @@
           clearTimeout(timer);
           delete window[cbName];
           script.remove();
-          reject(new Error('板块接口失败'));
+          reject(new Error('行情节点连接被拒绝'));
         };
         script.src = `${baseUrl}${sep}${cbParamName}=${cbName}`;
         document.head.appendChild(script);
@@ -1328,11 +1340,121 @@
       try {
         const secId = (code.startsWith('60') || code.startsWith('68')) ? `1.${code}` : `0.${code}`;
         const url = `https://push2.eastmoney.com/api/qt/stock/get?secid=${secId}&fields=f127`;
-        const res = await loadCallbackJsonp(url, 'cb', 3000);
+        const res = await loadCallbackJsonp(url, 'cb', 3500);
         return res?.data?.f127 || '';
       } catch (e) {
         return '';
       }
+    }
+
+    async function fetchAllSpotDualEngine(defaultSnapDate) {
+      const spotList = [];
+      const spotMap = new Map();
+
+      // 主通道：东方财富全市场分页 JSONP（仅需2次请求即可拿到全部5300+真实A股，避免手机并发被限流）
+      try {
+        const pages = await Promise.all([
+          loadCallbackJsonp('https://push2.eastmoney.com/api/qt/clist/get?pn=1&pz=3000&po=1&np=1&ut=bd1d9ddb04089700cf9c27f6f7426281&fltt=2&invt=2&fid=f6&fs=m:0+t:6,m:0+t:80,m:1+t:2,m:1+t:23&fields=f12,f14,f2,f3,f5,f6,f8,f10,f15,f16,f17,f18,f21', 'cb', 7000),
+          loadCallbackJsonp('https://push2.eastmoney.com/api/qt/clist/get?pn=2&pz=3000&po=1&np=1&ut=bd1d9ddb04089700cf9c27f6f7426281&fltt=2&invt=2&fid=f6&fs=m:0+t:6,m:0+t:80,m:1+t:2,m:1+t:23&fields=f12,f14,f2,f3,f5,f6,f8,f10,f15,f16,f17,f18,f21', 'cb', 7000)
+        ]);
+        for (const pRes of pages) {
+          const diff = pRes?.data?.diff || [];
+          const rows = Array.isArray(diff) ? diff : Object.values(diff);
+          for (const r of rows) {
+            const code = String(r.f12 || '').trim();
+            const name = String(r.f14 || '').trim();
+            const price = parseFloat(r.f2);
+            if (!code || !name || isNaN(price) || price <= 0 || spotMap.has(code)) continue;
+            const pCode = (code.startsWith('60') || code.startsWith('68')) ? `sh${code}` : `sz${code}`;
+            const item = {
+              pCode,
+              code,
+              name,
+              snapDate: defaultSnapDate,
+              price,
+              prevClose: parseFloat(r.f18) || price,
+              open: parseFloat(r.f17) || price,
+              pctChange: parseFloat(r.f3) || 0,
+              high: parseFloat(r.f15) || price,
+              low: parseFloat(r.f16) || price,
+              volHands: parseFloat(r.f5) || 0,
+              amountWan: (parseFloat(r.f6) || 0) / 1e4,
+              turnover: parseFloat(r.f8) || 0,
+              floatCap: (parseFloat(r.f21) || 0) / 1e8,
+              volumeRatio: parseFloat(r.f10) || 0
+            };
+            spotList.push(item);
+            spotMap.set(code, item);
+          }
+        }
+        if (spotList.length >= 2000) {
+          return { spotList, spotMap };
+        }
+      } catch (e) {
+        // 主通道受限则自动切换至腾讯限速批次通道
+      }
+
+      // 备用通道：腾讯行情低并发限速批次（concurrency=3, batchSize=80，避免触发手机端并发断连）
+      spotList.length = 0;
+      spotMap.clear();
+      const allPrefixed = buildPrefixedCodePool();
+      const batchSize = 80;
+      const batches = [];
+      for (let i = 0; i < allPrefixed.length; i += batchSize) {
+        batches.push(allPrefixed.slice(i, i + batchSize));
+      }
+
+      const concurrency = 3;
+      for (let i = 0; i < batches.length; i += concurrency) {
+        if (i % 15 === 0) {
+          const pctDone = Math.min(99, Math.round((i / batches.length) * 100));
+          setLiveProgress(`步骤 2/4 · 备用通道扫描全市场 (${pctDone}%)...`);
+        }
+        const chunk = batches.slice(i, i + concurrency);
+        await Promise.all(chunk.map(async (bCodes) => {
+          try {
+            await loadScriptJsonp(`https://qt.gtimg.cn/q=${bCodes.join(',')}&_t=${Date.now()}`, 6000, 'gbk');
+            for (const pc of bCodes) {
+              const raw = window[`v_${pc}`];
+              if (`v_${pc}` in window) delete window[`v_${pc}`];
+              if (typeof raw !== 'string' || !raw.includes('~')) continue;
+              const parts = raw.split('~');
+              if (parts.length < 50) continue;
+              const code = (parts[2] || '').trim();
+              const name = (parts[1] || '').trim();
+              const price = parseFloat(parts[3]) || 0;
+              if (!code || !name || price <= 0 || spotMap.has(code)) continue;
+              const digits = (parts[30] || '').replace(/\D/g, '');
+              const snapDate = digits.length >= 8
+                ? `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`
+                : defaultSnapDate;
+              const item = {
+                pCode: pc,
+                code,
+                name,
+                snapDate,
+                price,
+                prevClose: parseFloat(parts[4]) || price,
+                open: parseFloat(parts[5]) || price,
+                pctChange: parseFloat(parts[32]) || 0,
+                high: parseFloat(parts[33]) || price,
+                low: parseFloat(parts[34]) || price,
+                volHands: parseFloat(parts[36]) || 0,
+                amountWan: parseFloat(parts[37]) || 0,
+                turnover: parseFloat(parts[38]) || 0,
+                floatCap: parseFloat(parts[44]) || 0,
+                volumeRatio: parseFloat(parts[49]) || 0
+              };
+              spotList.push(item);
+              spotMap.set(code, item);
+            }
+          } catch (e) {
+            // 忽略单批波动
+          }
+        }));
+      }
+
+      return { spotList, spotMap };
     }
 
     async function fetchRealSectorsJsonp(spotMap, indexChange, top20RedSet) {
@@ -1348,11 +1470,15 @@
 
       const stockToSector = {};
       const rawBoards = [];
-      for (const fsCode of ['m:90+t:3+f:!50', 'm:90+t:2+f:!50']) {
-        const url = `https://push2.eastmoney.com/api/qt/clist/get?pn=1&pz=25&po=1&np=1&ut=bd1d9ddb04089700cf9c27f6f7426281&fltt=2&invt=2&fid=f3&fs=${fsCode}&fields=f12,f14,f3,f62,f104,f105`;
-        const res = await loadCallbackJsonp(url, 'cb', 4500);
-        const diff = res?.data?.diff || [];
-        if (Array.isArray(diff)) rawBoards.push(...diff);
+      const boardPages = await Promise.allSettled([
+        loadCallbackJsonp('https://push2.eastmoney.com/api/qt/clist/get?pn=1&pz=30&po=1&np=1&ut=bd1d9ddb04089700cf9c27f6f7426281&fltt=2&invt=2&fid=f3&fs=m:90+t:3+f:!50&fields=f12,f14,f3,f62,f104,f105', 'cb', 5500),
+        loadCallbackJsonp('https://push2.eastmoney.com/api/qt/clist/get?pn=1&pz=30&po=1&np=1&ut=bd1d9ddb04089700cf9c27f6f7426281&fltt=2&invt=2&fid=f3&fs=m:90+t:2+f:!50&fields=f12,f14,f3,f62,f104,f105', 'cb', 5500)
+      ]);
+      for (const bp of boardPages) {
+        if (bp.status !== 'fulfilled') continue;
+        const diff = bp.value?.data?.diff || [];
+        const list = Array.isArray(diff) ? diff : Object.values(diff);
+        rawBoards.push(...list);
       }
 
       const seen = new Set();
@@ -1373,15 +1499,15 @@
         });
       }
 
-      const topBoards = filtered.sort((a, b) => b.avgChange - a.avgChange).slice(0, 10);
-      const liveSectors = [];
+      const topBoards = filtered.sort((a, b) => b.avgChange - a.avgChange).slice(0, 12);
 
-      for (const b of topBoards) {
+      const liveSectors = await Promise.all(topBoards.map(async (b) => {
         let members = [];
         try {
           const mUrl = `https://push2.eastmoney.com/api/qt/clist/get?pn=1&pz=80&po=1&np=1&ut=bd1d9ddb04089700cf9c27f6f7426281&fltt=2&invt=2&fid=f3&fs=b:${b.bkCode}+f:!50&fields=f12,f3,f21`;
-          const mRes = await loadCallbackJsonp(mUrl, 'cb', 3500);
-          members = Array.isArray(mRes?.data?.diff) ? mRes.data.diff : [];
+          const mRes = await loadCallbackJsonp(mUrl, 'cb', 4500);
+          const mDiff = mRes?.data?.diff || [];
+          members = Array.isArray(mDiff) ? mDiff : Object.values(mDiff);
         } catch (e) {
           members = [];
         }
@@ -1407,7 +1533,7 @@
         const upRatio = b.upCount > 0 ? +((b.upCount / totalCnt) * 100).toFixed(1) : 50.0;
         const maxBoard = limitUpCount >= 2 ? 2 : (limitUpCount === 1 ? 1 : 0);
 
-        liveSectors.push({
+        return {
           id: `em_${b.bkCode}`,
           name: b.name,
           avgChange: b.avgChange,
@@ -1424,10 +1550,54 @@
             top20Turnover: top20HitCount >= 3,
             notClimax: limitUpCount <= 20
           }
-        });
-      }
+        };
+      }));
 
       return { liveSectors, stockToSector };
+    }
+
+    async function fetchStock25dKlineJsonp(st) {
+      try {
+        const kVar = `k_live_${st.pCode}_${Math.floor(Math.random() * 10000)}`;
+        await loadScriptJsonp(`https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=${st.pCode},day,,,25,qfq&_var=${kVar}`, 4500, 'utf-8');
+        const kPayload = window[kVar];
+        if (kVar in window) delete window[kVar];
+        const node = kPayload?.data?.[st.pCode];
+        const kList = node?.qfqday || node?.day || [];
+        const parsed = (Array.isArray(kList) ? kList : []).map(item => ({
+          date: String(item[0] || '').slice(0, 10),
+          o: parseFloat(item[1]) || 0,
+          c: parseFloat(item[2]) || 0,
+          h: parseFloat(item[3]) || 0,
+          l: parseFloat(item[4]) || 0,
+          v: parseFloat(item[5]) || 0
+        })).filter(d => d.c > 0);
+        if (parsed.length >= 3) return parsed;
+      } catch (e) {
+        // 切换至东方财富日线备用源
+      }
+
+      try {
+        const secId = (st.code.startsWith('60') || st.code.startsWith('68')) ? `1.${st.code}` : `0.${st.code}`;
+        const url = `https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=${secId}&fields1=f1,f2,f3&fields2=f51,f52,f53,f54,f55,f56&klt=101&fqt=1&end=20500101&lmt=25`;
+        const res = await loadCallbackJsonp(url, 'cb', 4500);
+        const klines = res?.data?.klines || [];
+        const parsed = klines.map(line => {
+          const p = String(line).split(',');
+          return {
+            date: String(p[0] || '').slice(0, 10),
+            o: parseFloat(p[1]) || 0,
+            c: parseFloat(p[2]) || 0,
+            h: parseFloat(p[3]) || 0,
+            l: parseFloat(p[4]) || 0,
+            v: parseFloat(p[5]) || 0
+          };
+        }).filter(d => d.c > 0);
+        if (parsed.length >= 3) return parsed;
+      } catch (e) {
+        // 忽略单股日线异常
+      }
+      return [];
     }
 
     async function fetchLiveMarketData() {
@@ -1436,86 +1606,51 @@
       const icon = document.getElementById('liveRefreshIcon');
       const btnText = document.getElementById('liveRefreshText');
       if (icon) icon.classList.add('animate-spin');
-      if (btnText) btnText.textContent = '扫描中...';
+      if (btnText) btnText.textContent = '扫描中';
 
       try {
-        // 1. 拉取上证与创业板指数
-        await loadScriptJsonp(`https://qt.gtimg.cn/q=sh000001,sz399006&_t=${Date.now()}`, 5000);
+        if (window.location.protocol === 'file:') {
+          setLiveProgress('步骤 1/4 · 正在测试本地文件环境外网连通性...');
+        } else {
+          setLiveProgress('步骤 1/4 · 正在获取上证与创业板实时指数...');
+        }
+
         let shIndex = 3380.0, indexChange = 0, cybIndex = 2240.0, cybChange = 0;
-        if (typeof window.v_sh000001 === 'string') {
-          const p = window.v_sh000001.split('~');
-          shIndex = parseFloat(p[3]) || shIndex;
-          indexChange = parseFloat(p[32]) || 0;
-          delete window.v_sh000001;
-        }
-        if (typeof window.v_sz399006 === 'string') {
-          const p = window.v_sz399006.split('~');
-          cybIndex = parseFloat(p[3]) || cybIndex;
-          cybChange = parseFloat(p[32]) || 0;
-          delete window.v_sz399006;
-        }
-
-        // 2. 分批并发扫描全市场快照
-        const allPrefixed = buildPrefixedCodePool();
-        const batchSize = 120;
-        const batches = [];
-        for (let i = 0; i < allPrefixed.length; i += batchSize) {
-          batches.push(allPrefixed.slice(i, i + batchSize));
-        }
-
-        const spotList = [];
-        const spotMap = new Map();
-        const concurrency = 6;
-        for (let i = 0; i < batches.length; i += concurrency) {
-          const chunk = batches.slice(i, i + concurrency);
-          await Promise.all(chunk.map(async (bCodes) => {
-            try {
-              await loadScriptJsonp(`https://qt.gtimg.cn/q=${bCodes.join(',')}&_t=${Date.now()}`, 5500);
-              for (const pc of bCodes) {
-                const raw = window[`v_${pc}`];
-                if (`v_${pc}` in window) delete window[`v_${pc}`];
-                if (typeof raw !== 'string' || !raw.includes('~')) continue;
-                const parts = raw.split('~');
-                if (parts.length < 50) continue;
-                const code = (parts[2] || '').trim();
-                const name = (parts[1] || '').trim();
-                const price = parseFloat(parts[3]) || 0;
-                if (!code || !name || price <= 0) continue;
-                const rawTs = (parts[30] || '').trim();
-                const snapDate = rawTs.length >= 8
-                  ? `${rawTs.slice(0, 4)}-${rawTs.slice(4, 6)}-${rawTs.slice(6, 8)}`
-                  : new Date().toISOString().slice(0, 10);
-                const item = {
-                  pCode: pc,
-                  code,
-                  name,
-                  snapDate,
-                  price,
-                  prevClose: parseFloat(parts[4]) || price,
-                  open: parseFloat(parts[5]) || price,
-                  pctChange: parseFloat(parts[32]) || 0,
-                  high: parseFloat(parts[33]) || price,
-                  low: parseFloat(parts[34]) || price,
-                  volHands: parseFloat(parts[36]) || 0,
-                  amountWan: parseFloat(parts[37]) || 0,
-                  turnover: parseFloat(parts[38]) || 0,
-                  floatCap: parseFloat(parts[44]) || 0,
-                  volumeRatio: parseFloat(parts[49]) || 0
-                };
-                spotList.push(item);
-                spotMap.set(code, item);
-              }
-            } catch (e) {
-              // 忽略单批波动
+        let marketSnapDate = new Date().toISOString().slice(0, 10);
+        try {
+          await loadScriptJsonp(`https://qt.gtimg.cn/q=sh000001,sz399006&_t=${Date.now()}`, 5000, 'gbk');
+          if (typeof window.v_sh000001 === 'string') {
+            const p = window.v_sh000001.split('~');
+            shIndex = parseFloat(p[3]) || shIndex;
+            indexChange = parseFloat(p[32]) || 0;
+            const digits = (p[30] || '').replace(/\D/g, '');
+            if (digits.length >= 8) {
+              marketSnapDate = `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`;
             }
-          }));
+            delete window.v_sh000001;
+          }
+          if (typeof window.v_sz399006 === 'string') {
+            const p = window.v_sz399006.split('~');
+            cybIndex = parseFloat(p[3]) || cybIndex;
+            cybChange = parseFloat(p[32]) || 0;
+            delete window.v_sz399006;
+          }
+        } catch (e) {
+          // 指数波动不阻断后续扫描
         }
+
+        setLiveProgress('步骤 2/4 · 正在拉取全市场A股实时快照...');
+        const { spotList, spotMap } = await fetchAllSpotDualEngine(marketSnapDate);
 
         if (spotList.length < 200) {
-          throw new Error('实时快照返回数量不足，请检查手机网络');
+          const isFileProto = window.location.protocol === 'file:';
+          throw new Error(
+            isFileProto
+              ? '当前在 iOS「文件」预览沙盒中打开，苹果系统禁止此模式联网；请部署网址后用 Safari 打开，或点击「数据中心 → 导入本地 JSON」'
+              : '行情节点未返回有效数据，请关闭境外代理/VPN 或切换 5G/Wi-Fi 后重试'
+          );
         }
 
-        // 统计全市场成交额前20红盘股
         const top20RedSet = new Set(
           [...spotList]
             .sort((a, b) => b.amountWan - a.amountWan)
@@ -1524,7 +1659,7 @@
             .map(s => s.code)
         );
 
-        // 3. 抓取真实细分行业与概念板块
+        setLiveProgress(`步骤 3/4 · 已获取 ${spotList.length} 只快照，正在扫描热点板块...`);
         let liveSectors = [];
         let stockToSector = {};
         try {
@@ -1568,7 +1703,6 @@
           });
         }
 
-        // 4. 筛选候选池（100%保留所有满足选股1快照条件的标的 + 选股2高换手标的）
         const basePool = spotList.filter(s =>
           s.floatCap >= 50 && s.floatCap <= 300 && !s.name.includes('ST') && s.volumeRatio > 1.0
         );
@@ -1579,96 +1713,84 @@
         const s2Pre = basePool
           .filter(s => !s1Codes.has(s.code) && s.volumeRatio > 1.6 && s.turnover >= 1.2 && s.turnover <= 18.5 && s.pctChange >= -4.5 && s.pctChange <= 8.5)
           .sort((a, b) => b.amountWan - a.amountWan)
-          .slice(0, 120);
+          .slice(0, 90);
 
         const candidates = [...s1Exact, ...s2Pre];
+        setLiveProgress(`步骤 4/4 · 正在核验 ${candidates.length} 只候选股近20日涨停与双日K线...`);
         const liveStocks = [];
 
-        // 5. 并发拉取候选股近25日日线计算20日涨停与D1/D2对齐
-        const kConcurrency = 8;
+        const kConcurrency = 6;
         for (let i = 0; i < candidates.length; i += kConcurrency) {
           const kChunk = candidates.slice(i, i + kConcurrency);
           await Promise.all(kChunk.map(async (st) => {
-            try {
-              const kVar = `k_live_${st.pCode}`;
-              await loadScriptJsonp(`https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=${st.pCode},day,,,25,qfq&_var=${kVar}`, 4500);
-              const kPayload = window[kVar];
-              if (kVar in window) delete window[kVar];
-              const node = kPayload?.data?.[st.pCode];
-              const kList = node?.qfqday || node?.day || [];
-              const parsedDays = (Array.isArray(kList) ? kList : []).map(item => ({
-                date: String(item[0] || '').slice(0, 10),
-                o: parseFloat(item[1]) || 0,
-                c: parseFloat(item[2]) || 0,
-                h: parseFloat(item[3]) || 0,
-                l: parseFloat(item[4]) || 0,
-                v: parseFloat(item[5]) || 0
-              })).filter(d => d.c > 0);
+            const parsedDays = await fetchStock25dKlineJsonp(st);
+            if (parsedDays.length < 3) return;
 
-              if (parsedDays.length < 3) return;
-              for (let j = 1; j < parsedDays.length; j++) {
-                parsedDays[j].pct = ((parsedDays[j].c - parsedDays[j - 1].c) / parsedDays[j - 1].c) * 100;
-              }
-              parsedDays[0].pct = 0;
-
-              const lastDate = parsedDays[parsedDays.length - 1].date;
-              let prevRow, d1Row, recent20;
-              if (lastDate === st.snapDate && parsedDays.length >= 4) {
-                prevRow = parsedDays[parsedDays.length - 3];
-                d1Row = parsedDays[parsedDays.length - 2];
-                recent20 = parsedDays.slice(-20);
-              } else {
-                prevRow = parsedDays[parsedDays.length - 2];
-                d1Row = parsedDays[parsedDays.length - 1];
-                recent20 = [...parsedDays.slice(-19), { date: st.snapDate, pct: st.pctChange }];
-              }
-
-              const limitTh = (st.code.startsWith('30') || st.code.startsWith('68')) ? 19.8 : 9.8;
-              const limitDays = recent20.filter(d => (d.pct || 0) >= limitTh);
-              const hasLimitUp20d = limitDays.length > 0;
-              const lastLimitUpDate = hasLimitUp20d ? limitDays[limitDays.length - 1].date : '无';
-              const d1Turnover = (st.volHands > 0 && st.turnover > 0)
-                ? +(st.turnover * (d1Row.v / st.volHands)).toFixed(2)
-                : st.turnover;
-
-              liveStocks.push({
-                code: st.code,
-                name: st.name,
-                sector: stockToSector[st.code] || '沪深主板活跃股',
-                floatCap: +st.floatCap.toFixed(2),
-                volumeRatio: +st.volumeRatio.toFixed(2),
-                hasLimitUp20d,
-                limitUpCount20d: limitDays.length,
-                lastLimitUpDate,
-                underInvestigation: false,
-                prevOpen: +prevRow.o.toFixed(2),
-                prevClose: +prevRow.c.toFixed(2),
-                d2PrevClose: +st.prevClose.toFixed(2),
-                pctChange: +st.pctChange.toFixed(2),
-                d1: {
-                  date: d1Row.date,
-                  o: +d1Row.o.toFixed(2),
-                  h: +d1Row.h.toFixed(2),
-                  l: +d1Row.l.toFixed(2),
-                  c: +d1Row.c.toFixed(2),
-                  v: +(d1Row.v / 100).toFixed(2),
-                  a: +((d1Row.v * 100 * d1Row.c) / 1e8).toFixed(2),
-                  turnover: d1Turnover
-                },
-                d2: {
-                  date: st.snapDate,
-                  o: +st.open.toFixed(2),
-                  h: +st.high.toFixed(2),
-                  l: +st.low.toFixed(2),
-                  c: +st.price.toFixed(2),
-                  v: +(st.volHands / 100).toFixed(2),
-                  a: +(st.amountWan / 1e4).toFixed(2),
-                  turnover: +st.turnover.toFixed(2)
-                }
-              });
-            } catch (e) {
-              // 跳过单股K线异常
+            for (let j = 1; j < parsedDays.length; j++) {
+              parsedDays[j].pct = ((parsedDays[j].c - parsedDays[j - 1].c) / parsedDays[j - 1].c) * 100;
             }
+            parsedDays[0].pct = 0;
+
+            const lastDate = parsedDays[parsedDays.length - 1].date;
+            let prevRow, d1Row, recent20;
+            if (lastDate === st.snapDate && parsedDays.length >= 4) {
+              prevRow = parsedDays[parsedDays.length - 3];
+              d1Row = parsedDays[parsedDays.length - 2];
+              recent20 = parsedDays.slice(-20);
+            } else {
+              prevRow = parsedDays[parsedDays.length - 2];
+              d1Row = parsedDays[parsedDays.length - 1];
+              recent20 = [...parsedDays.slice(-19), { date: st.snapDate, pct: st.pctChange }];
+            }
+
+            const limitTh = (st.code.startsWith('30') || st.code.startsWith('68')) ? 19.8 : 9.8;
+            const limitDays = recent20.filter(d => (d.pct || 0) >= limitTh);
+            const hasLimitUp20d = limitDays.length > 0;
+            const lastLimitUpDate = hasLimitUp20d ? limitDays[limitDays.length - 1].date : '无';
+            const d1Turnover = (st.volHands > 0 && st.turnover > 0)
+              ? +(st.turnover * (d1Row.v / st.volHands)).toFixed(2)
+              : st.turnover;
+
+            let secName = stockToSector[st.code] || '';
+            if (!secName) {
+              secName = (await fetchSingleStockIndustry(st.code)) || '沪深主板活跃股';
+            }
+
+            liveStocks.push({
+              code: st.code,
+              name: st.name,
+              sector: secName,
+              floatCap: +st.floatCap.toFixed(2),
+              volumeRatio: +st.volumeRatio.toFixed(2),
+              hasLimitUp20d,
+              limitUpCount20d: limitDays.length,
+              lastLimitUpDate,
+              underInvestigation: false,
+              prevOpen: +prevRow.o.toFixed(2),
+              prevClose: +prevRow.c.toFixed(2),
+              d2PrevClose: +st.prevClose.toFixed(2),
+              pctChange: +st.pctChange.toFixed(2),
+              d1: {
+                date: d1Row.date,
+                o: +d1Row.o.toFixed(2),
+                h: +d1Row.h.toFixed(2),
+                l: +d1Row.l.toFixed(2),
+                c: +d1Row.c.toFixed(2),
+                v: +(d1Row.v / 100).toFixed(2),
+                a: +((d1Row.v * 100 * d1Row.c) / 1e8).toFixed(2),
+                turnover: d1Turnover
+              },
+              d2: {
+                date: st.snapDate,
+                o: +st.open.toFixed(2),
+                h: +st.high.toFixed(2),
+                l: +st.low.toFixed(2),
+                c: +st.price.toFixed(2),
+                v: +(st.volHands / 100).toFixed(2),
+                a: +(st.amountWan / 1e4).toFixed(2),
+                turnover: +st.turnover.toFixed(2)
+              }
+            });
           }));
         }
 
@@ -1688,9 +1810,11 @@
         appState.dataMode = 'live';
         saveLocalMarketCache();
         renderAll();
-        showToast(`已直连真实板块(${liveSectors.length}个)与实时个股(${liveStocks.length}只)`);
+        document.getElementById('liveProgressBanner')?.classList.add('hidden');
+        showToast(`直连完成：${liveSectors.length} 个板块 · ${liveStocks.length} 只候选股`);
       } catch (err) {
-        showToast(`实时刷新失败：${err.message}`);
+        setLiveProgress(`直连提示：${err.message}`, true);
+        showToast(`直连失败：${err.message}`);
       } finally {
         window.__isLiveFetching = false;
         if (icon) icon.classList.remove('animate-spin');
@@ -1707,9 +1831,7 @@
           dataMode: appState.dataMode,
           data: appState.data
         }));
-      } catch (e) {
-        // 忽略存储空间限制
-      }
+      } catch (e) {}
     }
 
     function restoreLocalMarketCache() {
@@ -1722,9 +1844,7 @@
           appState.dataMode = parsed.dataMode || 'local';
           return true;
         }
-      } catch (e) {
-        // 忽略损坏缓存
-      }
+      } catch (e) {}
       return false;
     }
 
@@ -1755,8 +1875,9 @@
         }
 
         const rawQuoteTs = (parts[30] || '').trim();
-        const snapDate = rawQuoteTs.length >= 8
-          ? `${rawQuoteTs.slice(0, 4)}-${rawQuoteTs.slice(4, 6)}-${rawQuoteTs.slice(6, 8)}`
+        const cleanQuoteTs = rawQuoteTs.replace(/\D/g, '');
+        const snapDate = cleanQuoteTs.length >= 8
+          ? `${cleanQuoteTs.slice(0, 4)}-${cleanQuoteTs.slice(4, 6)}-${cleanQuoteTs.slice(6, 8)}`
           : new Date().toISOString().slice(0, 10);
 
         const kVar = `kline_diag_${pCode}`;
