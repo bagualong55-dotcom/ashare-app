@@ -511,16 +511,31 @@ def build_market_data():
     )
 
     print("4/4 正在筛选候选股票并拉取近25日K线合并字段...")
-    candidates = spot_df[
+    base_pool = spot_df[
         (spot_df["流通市值_亿"] >= 50.0)
         & (spot_df["流通市值_亿"] <= 300.0)
         & (~spot_df["名称"].str.contains("ST", na=False))
         & (spot_df["量比_num"] > 1.0)
-        & (
-            ((spot_df["涨跌幅_num"] >= 2.8) & (spot_df["涨跌幅_num"] <= 5.2) & (spot_df["换手率_num"] >= 4.8) & (spot_df["换手率_num"] <= 10.5))
-            | ((spot_df["量比_num"] > 1.6) & (spot_df["换手率_num"] >= 1.5) & (spot_df["换手率_num"] <= 18.5) & (spot_df["涨跌幅_num"] >= -3.5) & (spot_df["涨跌幅_num"] <= 8.5))
-        )
-    ].sort_values(by="成交额_num", ascending=False).head(120).copy()
+    ].copy()
+
+    # 优先全量保留满足「选股1」快照条件的标的（避免中小盘成交额靠后被截断漏选）
+    s1_exact_df = base_pool[
+        (base_pool["涨跌幅_num"] >= 3.0)
+        & (base_pool["涨跌幅_num"] <= 5.0)
+        & (base_pool["换手率_num"] >= 5.0)
+        & (base_pool["换手率_num"] <= 10.0)
+    ]
+    # 补充满足「选股2」两日合并潜力的活跃标的（今日量比>1.6 且今日换手3.5%~18.5%）
+    s2_pre_df = base_pool[
+        (~base_pool["代码"].isin(s1_exact_df["代码"]))
+        & (base_pool["量比_num"] > 1.6)
+        & (base_pool["换手率_num"] >= 3.5)
+        & (base_pool["换手率_num"] <= 18.5)
+        & (base_pool["涨跌幅_num"] >= -3.5)
+        & (base_pool["涨跌幅_num"] <= 8.5)
+    ].sort_values(by="成交额_num", ascending=False).head(110)
+
+    candidates = pd.concat([s1_exact_df, s2_pre_df], ignore_index=True).drop_duplicates(subset=["代码"], keep="first")
 
     print(f"    -> 初筛候选池共 {len(candidates)} 只，正在多线程拉取日线并同步实时快照...")
     stocks_payload = []
