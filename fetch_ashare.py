@@ -1,5 +1,6 @@
 import json
 import re
+import sys
 import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -8,6 +9,13 @@ import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 import pandas as pd
+
+# 兼容 Windows 终端编码，防止打印中文日志时触发 UnicodeEncodeError
+if hasattr(sys.stdout, "reconfigure"):
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
 
 try:
     import akshare as ak
@@ -27,13 +35,13 @@ SINA_HEADERS = {
 
 
 def create_http_session() -> requests.Session:
-    """创建带连接池与自动重试的全局 HTTP 会话，避免海外节点频繁 TLS 握手超时"""
+    """创建带连接池与自动重试的全局 HTTP 会话，兼容新旧版 urllib3 并绕开失效系统代理"""
     session = requests.Session()
+    session.trust_env = False  # 避免本地代理/VPN 导致直连国内行情接口报 SSLEOFError
     retry = Retry(
         total=3,
         backoff_factor=0.4,
         status_forcelist=[429, 500, 502, 503, 504],
-        allowed_methods=["GET"],
     )
     adapter = HTTPAdapter(pool_connections=12, pool_maxsize=12, max_retries=retry)
     session.mount("https://", adapter)
@@ -224,7 +232,7 @@ def _fetch_sina_batch(batch_codes: list) -> list:
 def fetch_all_a_spot() -> pd.DataFrame:
     """多线程并发拉取全市场A股快照，支持失败批次补偿重试与新浪备用源自动切换"""
     prefixed_codes = generate_candidate_prefixed_codes()
-    batch_size = 100
+    batch_size = 60
     batches = [prefixed_codes[i : i + batch_size] for i in range(0, len(prefixed_codes), batch_size)]
 
     all_rows = []
@@ -242,9 +250,10 @@ def fetch_all_a_spot() -> pd.DataFrame:
             except Exception:
                 failed_batches.append(b)
 
-    # 对失败批次拆分为50只小批次进行补偿重试，防止单个批次网络抖动导致个股漏抓
+    # 对失败批次拆分为30只小批次进行补偿重试，防止单个批次网络抖动导致个股漏抓
     for fb in failed_batches:
-        for sub_b in (fb[:50], fb[50:]):
+        mid = len(fb) // 2
+        for sub_b in (fb[:mid], fb[mid:]):
             if not sub_b:
                 continue
             rows, ok = _fetch_tx_batch(sub_b)
@@ -388,7 +397,7 @@ def build_sectors_and_mapping(spot_df: pd.DataFrame, index_change: float, top20_
                 f"?pn=1&pz=30&po=1&np=1&ut=bd1d9ddb04089700cf9c27f6f7426281&fltt=2&invt=2&fid=f3&fs={fs_code}"
                 "&fields=f12,f14,f3,f6,f62,f104,f105"
             )
-            r = SESSION.get(em_url, headers=em_headers, timeout=8)
+            r = SESSION.get(em_url, headers=em_headers, timeout=(3.5, 6.0))
             diff_list = (r.json().get("data") or {}).get("diff") or []
             raw_boards.extend(diff_list)
 
@@ -418,7 +427,7 @@ def build_sectors_and_mapping(spot_df: pd.DataFrame, index_change: float, top20_
                 f"?pn=1&pz=80&po=1&np=1&ut=bd1d9ddb04089700cf9c27f6f7426281&fltt=2&invt=2&fid=f3&fs=b:{b['bkCode']}+f:!50"
                 "&fields=f12,f3,f21"
             )
-            mr = SESSION.get(mem_url, headers=em_headers, timeout=8)
+            mr = SESSION.get(mem_url, headers=em_headers, timeout=(3.5, 6.0))
             members = (mr.json().get("data") or {}).get("diff") or []
             limit_up_count = 0
             has_big_cap_leader = False
@@ -472,7 +481,7 @@ def build_sectors_and_mapping(spot_df: pd.DataFrame, index_change: float, top20_
             detail_fn = getattr(ak, "stock_sector_detail", None)
             if sector_fn is not None:
                 sec_df = sector_fn(indicator="新浪行业")
-                if sec_df is not None and not sec_df.empty:
+                if sec_df is not None and not sec_df.empty and "涨跌幅" in sec_df.columns:
                     # 消除新浪行业接口返回重名列（如两个“涨跌幅”）导致的 Series 转换报错
                     sec_df = sec_df.loc[:, ~sec_df.columns.duplicated()].copy()
                     sec_df["涨跌幅_num"] = sec_df["涨跌幅"].apply(safe_float)
