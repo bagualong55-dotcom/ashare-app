@@ -834,9 +834,11 @@
           turnover: Number(d2Raw.turnover ?? st.turnover ?? 0)
         };
 
-        const pctChange = d1.c > 0
-          ? +(((d2.c - d1.c) / d1.c) * 100).toFixed(2)
-          : Number(st.pctChange ?? 0);
+        const hasExplicitPct = st.pctChange !== undefined && st.pctChange !== null && !Number.isNaN(Number(st.pctChange));
+        const d2BaseClose = Number(st.d2PrevClose ?? d1.c ?? 0);
+        const pctChange = hasExplicitPct
+          ? +Number(st.pctChange).toFixed(2)
+          : (d2BaseClose > 0 ? +(((d2.c - d2BaseClose) / d2BaseClose) * 100).toFixed(2) : 0);
 
         const prevClose = Number(st.prevClose ?? st.prevD1Close ?? d1.o ?? 1);
         const prevOpen = Number(st.prevOpen ?? prevClose);
@@ -2136,11 +2138,16 @@
                 const price = parseFloat(parts[3]) || 0;
                 const code = (parts[2] || '').trim();
                 const name = (parts[1] || '').trim();
+                const rawQuoteTs = (parts[30] || '').trim();
+                const snapDate = rawQuoteTs.length >= 8
+                  ? `${rawQuoteTs.slice(0, 4)}-${rawQuoteTs.slice(4, 6)}-${rawQuoteTs.slice(6, 8)}`
+                  : '';
                 if (code && price > 0 && !name.includes('ST')) {
                   spotMap.set(code, {
                     pCode,
                     code,
                     name,
+                    snapDate,
                     price,
                     prevClose: parseFloat(parts[4]) || price,
                     open: parseFloat(parts[5]) || price,
@@ -2197,8 +2204,10 @@
 
         // 5. 并发拉取候选股 + 板块涨停高标股的近25日日线（用于合并K线与连板梯队计算）
         const now = new Date();
-        const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-        const timeStr = `${todayStr} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
+        const localDateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        const sampleSnap = allSpots.find(s => s.snapDate && s.snapDate.length === 10);
+        const marketTradeDate = sampleSnap ? sampleSnap.snapDate : localDateStr;
+        const timeStr = `${marketTradeDate} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}:${String(now.getSeconds()).padStart(2, '0')}`;
 
         const klineCodesSet = new Set(candidates.map(c => c.code));
         if (realSectorBundle) {
@@ -2258,9 +2267,10 @@
           const parsedDays = klineSeriesMap.get(st.code);
           if (!parsedDays || parsedDays.length < 3) continue;
 
+          const activeDate = st.snapDate || marketTradeDate;
           const lastDate = parsedDays[parsedDays.length - 1].date;
           let prevRow, d1Row, recent20;
-          if (lastDate === todayStr) {
+          if (lastDate === activeDate) {
             if (parsedDays.length < 4) continue;
             prevRow = parsedDays[parsedDays.length - 3];
             d1Row = parsedDays[parsedDays.length - 2];
@@ -2268,7 +2278,7 @@
           } else {
             prevRow = parsedDays[parsedDays.length - 2];
             d1Row = parsedDays[parsedDays.length - 1];
-            recent20 = [...parsedDays.slice(-19), { date: todayStr, pct: st.pct }];
+            recent20 = [...parsedDays.slice(-19), { date: activeDate, pct: st.pct }];
           }
 
           const limitTh = (st.code.startsWith('30') || st.code.startsWith('68')) ? 19.8 : 9.8;
@@ -2295,6 +2305,7 @@
             investigationReason: '',
             prevClose: +prevRow.c.toFixed(2),
             prevOpen: +prevRow.o.toFixed(2),
+            d2PrevClose: +st.prevClose.toFixed(2),
             pctChange: +st.pct.toFixed(2),
             d1: {
               date: d1Row.date,
@@ -2307,7 +2318,7 @@
               turnover: d1Turnover
             },
             d2: {
-              date: todayStr,
+              date: activeDate,
               o: +st.open.toFixed(2),
               h: +st.high.toFixed(2),
               l: +st.low.toFixed(2),
@@ -2328,7 +2339,7 @@
               const pDays = klineSeriesMap.get(luCode);
               const luSpot = spotMap.get(luCode);
               if (pDays && luSpot) {
-                const streak = countConsecutiveLimitUps(pDays, luCode, todayStr, luSpot.pct);
+                const streak = countConsecutiveLimitUps(pDays, luCode, luSpot.snapDate || marketTradeDate, luSpot.pct);
                 if (streak > maxBoard) maxBoard = streak;
               }
             }
