@@ -128,11 +128,11 @@ def fetch_benchmark_indices() -> dict:
     return result
 
 
-def _fetch_tx_batch(batch_codes: list) -> list:
-    """请求单个批次的腾讯实时行情快照"""
+def _fetch_tx_batch(batch_codes: list) -> tuple:
+    """请求单个批次的腾讯实时行情快照，返回 (rows, success)"""
     url = f"https://qt.gtimg.cn/q={','.join(batch_codes)}"
-    rows = []
-    for _ in range(2):
+    for attempt in range(3):
+        rows = []
         try:
             resp = SESSION.get(url, headers=HEADERS, timeout=10)
             resp.encoding = "gbk"
@@ -168,10 +168,10 @@ def _fetch_tx_batch(batch_codes: list) -> list:
                     "流通市值_亿": safe_float(parts[44]),         # 单位：亿元
                     "量比_num": safe_float(parts[49], 1.2),
                 })
-            return rows
+            return rows, True
         except Exception:
-            time.sleep(0.35)
-    return rows
+            time.sleep(0.35 * (attempt + 1))
+    return [], False
 
 
 def _fetch_sina_batch(batch_codes: list) -> list:
@@ -222,19 +222,36 @@ def _fetch_sina_batch(batch_codes: list) -> list:
 
 
 def fetch_all_a_spot() -> pd.DataFrame:
-    """多线程并发拉取全市场A股快照，支持腾讯主源与新浪备用源自动切换"""
+    """多线程并发拉取全市场A股快照，支持失败批次补偿重试与新浪备用源自动切换"""
     prefixed_codes = generate_candidate_prefixed_codes()
     batch_size = 100
     batches = [prefixed_codes[i : i + batch_size] for i in range(0, len(prefixed_codes), batch_size)]
 
     all_rows = []
+    failed_batches = []
     with ThreadPoolExecutor(max_workers=4) as pool:
-        futures = [pool.submit(_fetch_tx_batch, b) for b in batches]
-        for fut in as_completed(futures):
+        future_map = {pool.submit(_fetch_tx_batch, b): b for b in batches}
+        for fut in as_completed(future_map):
+            b = future_map[fut]
             try:
-                all_rows.extend(fut.result())
+                rows, ok = fut.result()
+                if ok:
+                    all_rows.extend(rows)
+                else:
+                    failed_batches.append(b)
             except Exception:
+                failed_batches.append(b)
+
+    # 对失败批次拆分为50只小批次进行补偿重试，防止单个批次网络抖动导致个股漏抓
+    for fb in failed_batches:
+        for sub_b in (fb[:50], fb[50:]):
+            if not sub_b:
                 continue
+            rows, ok = _fetch_tx_batch(sub_b)
+            if ok:
+                all_rows.extend(rows)
+            else:
+                all_rows.extend(_fetch_sina_batch(sub_b))
 
     if len(all_rows) < 500:
         print("[提示] 腾讯主快照返回偏少，自动切换至新浪财经海外备用快照源...")
