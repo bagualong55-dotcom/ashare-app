@@ -1,22 +1,11 @@
-{
-"name": "Update Data",
-"on": {
-"workflow_dispatch": {},
-"schedule": [
-{ "cron": "35 2 * * 1-5" },
-{ "cron": "35 6 * * 1-5" },
-{ "cron": "35 7 * * 1-5" }
-]
-},
-"permissions": {
-"contents": "write"
-},
+... existing code ...
+
 "jobs": {
 "build": {
 "runs-on": "ubuntu-latest",
 "steps": [
-{ "name": "1. Checkout code", "uses": "actions/checkout@v4" },
-{ "name": "2. Install Python dependencies", "run": "pip install --upgrade requests pandas && (pip install --upgrade akshare || true)" },
+{ "name": "1. Checkout code", "uses": "actions/checkout@v5" },
+{ "name": "2. Install Python dependencies", "run": "pip install --break-system-packages --upgrade requests pandas && (pip install --break-system-packages --upgrade akshare || true)" },
 { "name": "3. Fetch A-share data", "run": "TZ=Asia/Shanghai python3 fetch_ashare.py" },
 { "name": "4. Commit and push market_data.json", "run": "git config user.name bot && git config user.email bot@users.noreply.github.com && git add market_data.json && (git diff --staged --quiet || (git commit -m update && git pull --rebase --autostash && git push))" }
 ]
