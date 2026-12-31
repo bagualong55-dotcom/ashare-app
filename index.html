@@ -2009,7 +2009,7 @@
           renderAll();
         }
         if (isManual) {
-          showToast('未检测到云端 market_data.json，保留当前数据');
+          showToast(`云端文件未就绪（${err.message}），请先运行 GitHub Actions 生成数据`);
         }
       }
     }
