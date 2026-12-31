@@ -162,9 +162,12 @@ def _fetch_tx_batch(batch_codes: list) -> list:
                 open_p = safe_float(parts[5], price) or price
                 high_p = safe_float(parts[33], price) or price
                 low_p = safe_float(parts[34], price) or price
+                raw_ts = str(parts[30]).strip()
+                snap_date = f"{raw_ts[:4]}-{raw_ts[4:6]}-{raw_ts[6:8]}" if len(raw_ts) >= 8 else ""
                 rows.append({
                     "代码": code,
                     "名称": name,
+                    "行情日期": snap_date,
                     "最新价": price,
                     "昨收": safe_float(parts[4], price),
                     "今开": open_p,
@@ -212,6 +215,7 @@ def _fetch_sina_batch(batch_codes: list) -> list:
             rows.append({
                 "代码": code,
                 "名称": name,
+                "行情日期": str(parts[30]).strip()[:10] if len(parts) > 30 else "",
                 "最新价": price,
                 "昨收": prev_c,
                 "今开": open_p if open_p > 0 else price,
@@ -529,8 +533,9 @@ def build_market_data():
             return None
 
         last_k_date = str(hist.iloc[-1]["日期"])[:10]
-        # 若日线接口已包含当日K线，则昨日为 -2、前日为 -3；若盘中尚未生成当日K线柱，则昨日为 -1、前日为 -2
-        if last_k_date == today_str:
+        snap_date = str(row_dict.get("行情日期") or today_str)[:10]
+        # 若日线接口已包含行情当日K线，则昨日为 -2、前日为 -3；若盘中尚未生成当日K线柱，则昨日为 -1、前日为 -2
+        if last_k_date == snap_date:
             if len(hist) < 4:
                 return None
             prev_row = hist.iloc[-3]
@@ -540,7 +545,7 @@ def build_market_data():
             prev_row = hist.iloc[-2]
             d1_row = hist.iloc[-1]
             # 补充今日实时涨跌幅参与近20日涨停判定
-            today_virtual = pd.DataFrame([{"日期": today_str, "涨跌幅": safe_float(row_dict["涨跌幅_num"])}])
+            today_virtual = pd.DataFrame([{"日期": snap_date, "涨跌幅": safe_float(row_dict["涨跌幅_num"])}])
             recent_20 = pd.concat([hist.tail(19)[["日期", "涨跌幅"]], today_virtual], ignore_index=True)
 
         vol_ratio = safe_float(row_dict["量比_num"])
@@ -570,6 +575,8 @@ def build_market_data():
             "investigationReason": risk_map.get(code, ""),
             "prevClose": round(safe_float(prev_row["收盘"]), 2),
             "prevOpen": round(safe_float(prev_row["开盘"]), 2),
+            "d2PrevClose": round(safe_float(row_dict["昨收"]), 2),
+            "pctChange": round(safe_float(row_dict["涨跌幅_num"]), 2),
             "d1": {
                 "date": str(d1_row["日期"]),
                 "o": round(safe_float(d1_row["开盘"]), 2),
@@ -582,7 +589,7 @@ def build_market_data():
             },
             # D2 始终使用实时快照（今开/最高/最低/最新价），确保盘中10:35与14:35运行数据为最新价
             "d2": {
-                "date": today_str,
+                "date": snap_date,
                 "o": round(safe_float(row_dict["今开"]), 2),
                 "h": round(safe_float(row_dict["最高"]), 2),
                 "l": round(safe_float(row_dict["最低"]), 2),
