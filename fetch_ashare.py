@@ -44,18 +44,6 @@ def create_http_session() -> requests.Session:
 SESSION = create_http_session()
 
 
-try:
-    import akshare as ak
-except Exception:
-    ak = None
-
-
-HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-    "Referer": "https://gu.qq.com/",
-}
-
-
 def safe_float(val, default=0.0) -> float:
     """安全浮点数转换，自动过滤 NaN、None、'--' 等异常字符"""
     try:
@@ -102,11 +90,11 @@ def generate_candidate_prefixed_codes() -> list:
         ("sh", 605000, 605600),
         ("sh", 688000, 689010),
         ("sz", 1, 1000),
-        ("sz", 1200, 1400),
+        ("sz", 1200, 1450),
         ("sz", 2001, 3000),
         ("sz", 3000, 3100),
         ("sz", 300001, 301000),
-        ("sz", 301000, 301700),
+        ("sz", 301000, 301750),
     ]
     for prefix, start, end in ranges:
         for num in range(start, end):
@@ -360,12 +348,108 @@ def fetch_investigation_codes() -> dict:
 
 def build_sectors_and_mapping(spot_df: pd.DataFrame, index_change: float, top20_red_codes: set) -> tuple:
     """
-    统计热门板块 6维得分与 5项主线清单，并建立 个股代码->板块 映射表
+    统计热门板块 6维得分与 5项主线清单，并建立 个股代码->板块 映射表：
+    优先抓取东方财富真实概念/行业板块，若海外节点受限则自动降级至新浪行业或三板分类。
     """
     sectors_payload = []
     stock_to_sector = {}
+    noisy_keywords = (
+        "昨日", "连板", "首板", "涨停", "融资融券", "股通", "标普", "富时", "MSCI",
+        "中证", "上证", "深证", "沪深", "百元股", "低价股", "破净", "ST", "退市",
+        "次新", "注册制", "QFII", "社保", "基金", "机构", "汇金", "证金", "板块"
+    )
 
-    if ak is not None:
+    try:
+        em_headers = {
+            "User-Agent": HEADERS["User-Agent"],
+            "Referer": "https://quote.eastmoney.com/",
+        }
+        raw_boards = []
+        for fs_code in ("m:90+t:3+f:!50", "m:90+t:2+f:!50"):
+            em_url = (
+                "https://push2.eastmoney.com/api/qt/clist/get"
+                f"?pn=1&pz=30&po=1&np=1&ut=bd1d9ddb04089700cf9c27f6f7426281&fltt=2&invt=2&fid=f3&fs={fs_code}"
+                "&fields=f12,f14,f3,f6,f62,f104,f105"
+            )
+            r = SESSION.get(em_url, headers=em_headers, timeout=8)
+            diff_list = (r.json().get("data") or {}).get("diff") or []
+            raw_boards.extend(diff_list)
+
+        seen_names = set()
+        filtered_boards = []
+        for item in raw_boards:
+            bk_code = str(item.get("f12", "")).strip()
+            bk_name = str(item.get("f14", "")).strip()
+            if not bk_code or not bk_name or bk_name in seen_names:
+                continue
+            if any(kw in bk_name for kw in noisy_keywords):
+                continue
+            seen_names.add(bk_name)
+            filtered_boards.append({
+                "bkCode": bk_code,
+                "name": bk_name,
+                "avgChange": round(safe_float(item.get("f3")), 2),
+                "mainInflow": round(safe_float(item.get("f62")) / 1e8, 2),
+                "upCount": int(safe_float(item.get("f104"))),
+                "downCount": int(safe_float(item.get("f105"))),
+            })
+
+        top_em = sorted(filtered_boards, key=lambda x: x["avgChange"], reverse=True)[:12]
+        for b in top_em:
+            mem_url = (
+                "https://push2.eastmoney.com/api/qt/clist/get"
+                f"?pn=1&pz=80&po=1&np=1&ut=bd1d9ddb04089700cf9c27f6f7426281&fltt=2&invt=2&fid=f3&fs=b:{b['bkCode']}+f:!50"
+                "&fields=f12,f3,f21"
+            )
+            mr = SESSION.get(mem_url, headers=em_headers, timeout=8)
+            members = (mr.json().get("data") or {}).get("diff") or []
+            limit_up_count = 0
+            has_big_cap_leader = False
+            top20_hit_count = 0
+
+            for m in members:
+                c_code = str(m.get("f12", "")).strip()
+                if not c_code:
+                    continue
+                if c_code not in stock_to_sector:
+                    stock_to_sector[c_code] = b["name"]
+                matched = spot_df[spot_df["代码"] == c_code]
+                c_pct = safe_float(matched.iloc[0]["涨跌幅_num"]) if not matched.empty else safe_float(m.get("f3"))
+                cap_yi = safe_float(matched.iloc[0]["流通市值_亿"]) if not matched.empty else (safe_float(m.get("f21")) / 1e8)
+                if c_pct >= get_limit_up_threshold(c_code):
+                    limit_up_count += 1
+                if cap_yi >= 100.0 and c_pct >= 5.0:
+                    has_big_cap_leader = True
+                if c_code in top20_red_codes:
+                    top20_hit_count += 1
+
+            total_cnt = max(b["upCount"] + b["downCount"], len(members), 1)
+            up_ratio = round((b["upCount"] / total_cnt) * 100, 1) if b["upCount"] > 0 else 50.0
+            max_board = 2 if limit_up_count >= 2 else (1 if limit_up_count == 1 else 0)
+
+            sectors_payload.append({
+                "id": f"em_{b['bkCode']}",
+                "name": b["name"],
+                "avgChange": b["avgChange"],
+                "upRatio": up_ratio,
+                "limitUpCount": limit_up_count,
+                "maxBoard": max_board,
+                "mainInflow": b["mainInflow"],
+                "volExpandRatio": 55.0 if b["avgChange"] >= index_change + 2.0 else 22.0,
+                "catalyst": "",
+                "mainlineChecks": {
+                    "earlySupport": bool(b["avgChange"] >= index_change + 2.0 and up_ratio > 70.0),
+                    "limitUpLadder": bool(limit_up_count >= 5 and max_board >= 2),
+                    "coreLeader": bool(has_big_cap_leader),
+                    "top20Turnover": bool(top20_hit_count >= 3),
+                    "notClimax": bool(limit_up_count <= 20),
+                },
+            })
+            time.sleep(0.06)
+    except Exception as exc:
+        print(f"[提示] 东方财富细分板块接口跳过，切换备用板块源: {exc}")
+
+    if not sectors_payload and ak is not None:
         try:
             sector_fn = getattr(ak, "stock_sector_spot", None)
             detail_fn = getattr(ak, "stock_sector_detail", None)
@@ -525,15 +609,15 @@ def build_market_data():
         & (base_pool["换手率_num"] >= 5.0)
         & (base_pool["换手率_num"] <= 10.0)
     ]
-    # 补充满足「选股2」两日合并潜力的活跃标的（今日量比>1.6 且今日换手3.5%~18.5%）
+    # 补充满足「选股2」两日合并潜力的活跃标的（放宽今日换手下限至1.5%，兼容昨日放量、今日缩量休整标的）
     s2_pre_df = base_pool[
         (~base_pool["代码"].isin(s1_exact_df["代码"]))
         & (base_pool["量比_num"] > 1.6)
-        & (base_pool["换手率_num"] >= 3.5)
+        & (base_pool["换手率_num"] >= 1.5)
         & (base_pool["换手率_num"] <= 18.5)
-        & (base_pool["涨跌幅_num"] >= -3.5)
+        & (base_pool["涨跌幅_num"] >= -4.5)
         & (base_pool["涨跌幅_num"] <= 8.5)
-    ].sort_values(by="成交额_num", ascending=False).head(110)
+    ].sort_values(by="成交额_num", ascending=False).head(120)
 
     candidates = pd.concat([s1_exact_df, s2_pre_df], ignore_index=True).drop_duplicates(subset=["代码"], keep="first")
 
@@ -569,7 +653,14 @@ def build_market_data():
 
         d1_vol = safe_float(d1_row["成交量_手"])
         d2_vol = safe_float(row_dict["成交量_手"])
-        d1_turnover = round(d2_turnover * (d1_vol / d2_vol), 2) if (d2_vol > 0 and d2_turnover > 0) else d2_turnover
+        price_now = safe_float(row_dict["最新价"])
+        if d2_vol > 0 and d2_turnover >= 0.25:
+            d1_turnover = round(d2_turnover * (d1_vol / d2_vol), 2)
+        elif float_cap > 0 and price_now > 0:
+            est_float_hands = (float_cap * 1e8 / price_now) / 100.0
+            d1_turnover = round((d1_vol / est_float_hands) * 100.0, 2) if est_float_hands > 0 else d2_turnover
+        else:
+            d1_turnover = d2_turnover
 
         limit_th = get_limit_up_threshold(code)
         limit_days = recent_20[recent_20["涨跌幅"].apply(safe_float) >= limit_th]
